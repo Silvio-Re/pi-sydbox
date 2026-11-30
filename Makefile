@@ -43,7 +43,7 @@ gate:
 # backing engine record). Candidates land in results/ (gitignored) on
 # purpose: review, then move the rows you want into expectations/ yourself.
 #   make capture LABEL=syd-golden PROFILE=corpus/profiles/syd-a.profile \
-#        ENGINE='$HOME/.local/opt/syd-3.59.0/syd -P \$PROFILE_FILE --' \
+#        ENGINE='$HOME/.local/opt/syd-3.59.0/syd -P @PROFILE@ --' \
 #        NAME=syd VERSION=3.59.0
 capture: corpus
 > @test -n "$(NAME)" && test -n "$(VERSION)" || { echo "usage: make capture ENGINE='...' NAME=<engine> VERSION=<version> [LABEL=] [PROFILE=]"; exit 2; }

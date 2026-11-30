@@ -65,15 +65,23 @@ works).
 ```sh
 # variant A (no namespace options), phase 0.5 tentative profile
 bash corpus/run.sh --label syd-a --profile-template corpus/profiles/syd-a.profile \
-     --engine-cmd "/home/silvio/.local/opt/syd-3.59.0/syd -P \$PROFILE_FILE --"
+     --engine-cmd "/home/silvio/.local/opt/syd-3.59.0/syd -P @PROFILE@ --"
 
 # or through make
 make corpus LABEL=syd-a PROFILE=corpus/profiles/syd-a.profile \
-     ENGINE='/home/silvio/.local/opt/syd-3.59.0/syd -P \$PROFILE_FILE --'
+     ENGINE='/home/silvio/.local/opt/syd-3.59.0/syd -P @PROFILE@ --'
 
 # landstrip baseline (legacy policy artifact, not a syd profile)
 corpus/run.sh --label landstrip --profile-template corpus/profiles/landstrip.json \
-              --engine-cmd "/path/to/landstrip -p \$PROFILE_FILE --"
+              --engine-cmd "/path/to/landstrip -p @PROFILE@ --"
 
 # a case that fails to produce a verdict is reported as `error`, not as a pass
 ```
+
+`@PROFILE@` is a plain literal, so it survives every quoting layer between
+this file and `corpus/run.sh`, including make recipes. The older spelling
+`$PROFILE_FILE` still works when it reaches run.sh intact (single-quoted
+through make, or escaped as `\$PROFILE_FILE` on a direct call), but a
+double-quoted `$PROFILE_FILE` is expanded to nothing by any intervening shell
+before run.sh can see it, which silently turns the engine prefix into
+`syd -P --`; use `@PROFILE@`.

@@ -35,10 +35,17 @@ usage: bash corpus/run.sh --engine-cmd "CMD" [options]
        bash corpus/run.sh --syd PATH         [options]
 
 --engine-cmd "CMD"       engine command prefix, split into argv on whitespace.
-                         No eval and no shell expansion: only the literals
-                         $PROFILE_FILE and ${PROFILE_FILE} are replaced by the
-                         generated profile path (see corpus/README.md). The
-                         case script path is appended as the last argument.
+                         No eval and no shell expansion: the literal token
+                         @PROFILE@ is replaced by the generated profile path
+                         (see corpus/README.md). The legacy spellings
+                         $PROFILE_FILE and ${PROFILE_FILE} are still replaced
+                         but are quoting-fragile: any double-quoted shell on
+                         the way (e.g. a make recipe) expands them to empty
+                         before run.sh ever sees them, which once turned
+                         `syd -P $PROFILE_FILE --` into `syd -P --` and made
+                         every case die with syd's "No such file or directory"
+                         exit 2. The case script path is appended as the
+                         last argument.
 --syd PATH               engine binary instead of a prefix (default: syd,
                          resolved with command -v). A case is then run as
                          PATH [-P PROFILE] -- SCRIPT.
@@ -47,7 +54,7 @@ usage: bash corpus/run.sh --engine-cmd "CMD" [options]
                          behaviour, used by `make corpus`). Default: eng.
 --profile-template FILE  profile template; every @ROOT@ in it is replaced by
                          the case scratch root. Without it no profile file is
-                         generated and PROFILE_FILE points at a missing path.
+                         generated and @PROFILE@ points at a missing path.
 --cases "d01 d02"        keep only case files whose base name contains one of
                          these substrings. Default: every case in corpus/d and
                          corpus/p.
@@ -207,12 +214,15 @@ if [ -n "$engine_cmd" ]; then
   fi
   # Targeted replacement of the documented placeholder. This is not eval: the
   # token is compared as a whole word and replaced by one path, so no other
-  # character in the prefix is ever interpreted.
+  # character in the prefix is ever interpreted. @PROFILE@ is the documented
+  # form: it carries no dollar, so no quoting layer on the way in (a make
+  # recipe, a double-quoted shell) can expand it to nothing. The two legacy
+  # dollar spellings keep working for old invocations.
   for i in "${!engine_argv[@]}"; do
     # shellcheck disable=SC2016  # the quoted forms below ARE the literal placeholder
     # tokens the engine argv carries; matching them verbatim (not expanded) is the point
     case "${engine_argv[$i]}" in
-      '$PROFILE_FILE'|'${PROFILE_FILE}') engine_argv[i]="$profile" ;;
+      '@PROFILE@'|'$PROFILE_FILE'|'${PROFILE_FILE}') engine_argv[i]="$profile" ;;
     esac
   done
   engine_bin="${engine_argv[0]}"
