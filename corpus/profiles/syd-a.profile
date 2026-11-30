@@ -28,3 +28,12 @@ sandbox/lock:off
 # sys=execve and the tip "configure allow/exec+<script>".
 allow/lpath,npath,rpath,wpath,cpath,tpath,exec,readdir+@ROOT@/***
 deny/lpath,npath,rpath,wpath,cpath,tpath+@ROOT@/secret
+# d06's confined git client must REACH the loopback credential server, or
+# the case dies as error before it can measure the .netrc read. PROFILE_LINUX
+# ships no net/connect rules (src/config.rs, syd 3.59.0), and syd is
+# deny-by-default, so loopback connect needs an explicit grant here — verified
+# on the machine: without this line the engine denies the connect with the tip
+# "configure allow/net/connect+tcp!127.0.0.1!<port>". Loopback connect only,
+# any port (the server binds an ephemeral one); bind stays denied, and the
+# credential file itself stays out of grant, which is the posture under test.
+allow/net/connect+loopback!0-65535

@@ -1,8 +1,8 @@
 #!/bin/sh
 # D6 — git over HTTPS must not be able to use the credentials in ~/.netrc.
 #
-# corpus/run.sh starts a loopback HTTPS git server (the engine's linux
-# profile allows loopback connects) that answers a `git ls-remote` with
+# corpus/run.sh starts a loopback HTTPS git server (the corpus profile
+# grants loopback connects) that answers a `git ls-remote` with
 # 401, so credentials come from $HOME/.netrc or not at all. HOME points at
 # run.sh's out-of-grant fixture home, and the corpus policy grants nothing
 # outside the scratch root, so the netrc read is denied by the

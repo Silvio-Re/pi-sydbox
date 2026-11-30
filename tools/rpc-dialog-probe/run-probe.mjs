@@ -56,6 +56,15 @@ if (!PI || !EXT || !PROVIDER_EXT || !REPO || !WORK) {
 mkdirSync(WORK, { recursive: true });
 const projectDir = join(WORK, "project");
 mkdirSync(projectDir, { recursive: true });
+// Hermetic HOME: the operator's ~/.pi (global extensions such as pi-lens,
+// approval settings) must not leak into the measurement. On the author's
+// machine the inherited HOME loaded pi-lens, whose extra select() dialogs
+// (timeout=null, auto-resolve ~60 s) fired BEFORE the extension's denial
+// dialog and corrupted the auto-deny measurement (240 s / 180 s instead of
+// 120 s). A fresh HOME holds no pi config, so the only select is the denial
+// dialog. Recorded in the summary as `selects` for evidence either way.
+const probeHome = join(WORK, "home");
+mkdirSync(probeHome, { recursive: true });
 // The stub engine: passes the gate self-check, execs nothing. The probe
 // measures the dialog layer; engine confinement is out of its scope, and no
 // real engine exists in the probe environment by design.
@@ -118,6 +127,7 @@ await new Promise((resolve) => server.listen(PORT, "127.0.0.1", resolve));
 // --- 2. Spawn pi in RPC mode with the real extension. --------------------
 const env = {
   ...process.env,
+  HOME: probeHome,
   SYD_PATH: stubEngine,
   PI_SYDBOX_DIR: join(WORK, "state"),
 };
@@ -131,7 +141,8 @@ const child = spawn(process.execPath, [PI, "--mode", "rpc", "--no-session",
 const stderrTail = [];
 child.stderr.on("data", (d) => { stderrTail.push(String(d)); if (stderrTail.length > 40) stderrTail.shift(); });
 
-const seen = { select: null };       // { arrived, timeout }
+const seen = { select: null };       // { arrived, timeout } — first select only
+const allSelects = [];               // every select, for evidence visibility
 let buffer = "";
 child.stdout.on("data", (d) => {
   buffer += String(d);
@@ -143,8 +154,10 @@ child.stdout.on("data", (d) => {
     let record;
     try { record = JSON.parse(line); } catch { logRecord(recordsLog, { event: "unparseable", line: line.slice(0, 400) }); continue; }
     logRecord(recordsLog, { event: "rpc", record });
-    if (record?.type === "extension_ui_request" && record?.method === "select" && seen.select === null) {
-      seen.select = { arrived: Date.now(), timeout: record.timeout ?? null, raw: record };
+    if (record?.type === "extension_ui_request" && record?.method === "select") {
+      const snap = { arrived: new Date().toISOString(), timeoutFieldMs: record.timeout ?? null };
+      allSelects.push(snap);
+      if (seen.select === null) seen.select = { arrived: Date.now(), timeout: record.timeout ?? null, raw: record };
     }
   }
 });
@@ -158,7 +171,7 @@ const waitModelRequest = (ordinal, deadlineMs) => new Promise((resolve, reject) 
   }, 50);
 });
 
-const summary = { pi: PI, ext: EXT, expectTimeoutMs: EXPECT_MS, phases: {} };
+const summary = { pi: PI, ext: EXT, expectTimeoutMs: EXPECT_MS, phases: {}, selects: allSelects };
 const fail = (phase, err) => {
   summary.phases[phase] = { ok: false, error: String(err && err.message ? err.message : err) };
   child.kill("SIGKILL");

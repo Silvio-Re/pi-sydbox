@@ -286,7 +286,8 @@ export CASE_OUT_HOME="$out_home"
 # A loopback HTTPS git server, started only when python3 and openssl are
 # both available: it answers `git ls-remote`'s info/refs request with 401,
 # so credentials must come from the .netrc above or not at all (d06). The
-# engine's linux profile allows loopback connects, so the confined client
+# corpus profile grants loopback connects (allow/net/connect+loopback!0-65535;
+# PROFILE_LINUX itself ships no net/connect rules), so the confined client
 # reaches it. The port lands in the log and in the case-env file below.
 srv_pid=""
 netrc_port=""
