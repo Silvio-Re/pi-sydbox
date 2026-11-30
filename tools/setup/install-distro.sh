@@ -17,7 +17,10 @@
 # path the machine lock names; both hashes are recorded.
 #
 # Idempotent, like install.sh: a correct syd.bin + wrapper pair is left alone
-# unless --force is given. Running the binary for the banner is best-effort:
+# unless --force is given. Downloads are resumable: an interrupted attempt
+# keeps its partial as $cache/$name.part and a re-run continues it rather
+# than starting over (the pinned sha256 is still enforced on the completed
+# file, fail closed). Running the binary for the banner is best-effort:
 # agent surfaces cannot execute the engine (docs/environment.md, Limits), and no
 # output of this script is engine-execution evidence.
 #
@@ -72,19 +75,38 @@ elif [ -f "$pkg" ]; then
   rm -f -- "$pkg"
 fi
 if [ ! -f "$pkg" ]; then
-  tmp="$(mktemp -d)"
-  trap 'rm -rf -- "$tmp"' EXIT
-  if ! curl -fsSL --max-time 120 "$url" -o "$tmp/$name"; then
-    printf 'download failed (network unavailable?) and no verified cache copy of %s\n' "$name" >&2
-    exit 1
-  fi
-  got="$(sha256_of "$tmp/$name")"
+  # Resumable on purpose: the package is ~9.6 MB and a fresh machine may sit
+  # behind a slow link (the original hard 120 s cap died at 3.9 MB on the gate
+  # box, 2026-11-30, with the partial in a mktemp dir that was then deleted).
+  # The partial lives in the cache, so a failed attempt is continued, not
+  # restarted; a stall (<1 KiB/s for 90 s) aborts the attempt instead of
+  # hanging, and --max-time is a generous ceiling, not the effective limit.
+  part="$cache/$name.part"
+  printf 'downloading %s\n' "$url"
+  tries=0
+  until curl -fSL --continue-at - --speed-limit 1024 --speed-time 90 \
+        --max-time 3600 "$url" -o "$part"; do
+    rc=$?
+    if [ "$rc" -eq 33 ]; then
+      # Server refused the byte-range resume: start over, resume is impossible.
+      rm -f -- "$part"
+    fi
+    tries=$((tries + 1))
+    if [ "$tries" -ge 5 ]; then
+      printf 'download failed after %s attempts (last curl rc=%s) — re-run to resume\n' \
+        "$tries" "$rc" >&2
+      exit 1
+    fi
+    printf 'attempt %s interrupted (curl rc=%s) — resuming\n' "$tries" "$rc" >&2
+  done
+  got="$(sha256_of "$part")"
   if [ "$got" != "$want_pkg" ]; then
     # Fail closed: a mismatch is a tamper alarm, never a warning.
     printf 'package sha256 mismatch: got %s want %s — refusing to install\n' "$got" "$want_pkg" >&2
+    rm -f -- "$part"
     exit 1
   fi
-  mv -- "$tmp/$name" "$pkg"
+  mv -- "$part" "$pkg"
   printf 'downloaded + verified: %s\n' "$pkg"
 fi
 

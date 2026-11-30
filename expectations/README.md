@@ -67,7 +67,7 @@ here.
 # capture (plain terminal; needs the engine, refused inside a sandbox)
 bash corpus/run.sh --label landstrip-golden \
   --profile-template corpus/profiles/landstrip.json \
-  --engine-cmd "$LANDSTRIP run -p \$PROFILE_FILE --"
+  --engine-cmd "$LANDSTRIP run -p @PROFILE@ --"
 
 # record (refuses unclassified cases; note column from corpus/d/*.sh headers)
 bash tools/golden-tsv.sh --summary results/landstrip-golden/summary.tsv \
@@ -89,7 +89,7 @@ longer the only way to reproduce it:
 #    tools/golden-tsv.sh (refuses unclassified cases and denies without a
 #    backing engine record; the candidate lands in gitignored results/):
 make capture LABEL=syd-golden PROFILE=corpus/profiles/syd-a.profile \
-     ENGINE='$HOME/.local/opt/syd-3.59.0/syd -P \$PROFILE_FILE --' \
+     ENGINE='$HOME/.local/opt/syd-3.59.0/syd -P @PROFILE@ --' \
      NAME=syd VERSION=3.59.0
 # 2. review results/<label>/candidate.tsv, then move the rows you want to
 #    keep into expectations/ yourself, and commit the sanitized run under

@@ -191,7 +191,7 @@ fi
 run_corpus() { # run_corpus <label> <engine-path>
   local label="$1" engine="$2"
   log_phase "corpus-$label" make corpus \
-    ENGINE="$engine -P \$PROFILE_FILE --" \
+    ENGINE="$engine -P @PROFILE@ --" \
     PROFILE=corpus/profiles/syd-a.profile LABEL="$label"
   local rc=$?
   record "corpus-$label" "$rc"
