@@ -198,6 +198,8 @@ run_corpus() { # run_corpus <label> <engine-path>
   if [ "$rc" -eq 0 ] && [ -f "results/$label/summary.tsv" ]; then
     log_phase "gate-$label" make gate RESULTS="results/$label/summary.tsv"
     record "gate-$label" $?
+  elif [ "$rc" -ne 0 ]; then
+    record "gate-$label" 1 "gate not run (corpus rc=$rc)"
   else
     record "gate-$label" 1 "no summary.tsv"
   fi
@@ -225,9 +227,45 @@ else
   fi
   # machine-lock record: the provisioned lock, plus write-lock's printed diff
   cp -- "$HOME/.local/opt/syd.lock" "$work/syd.lock.capture" 2>/dev/null || record lock-capture 1 "no machine lock"
-  log_phase lock-diff node --experimental-strip-types src/setup.ts write-lock \
-    --repo-lock syd.lock --engine "$engine_dir/syd" --out "$work/machine-lock-check.json"
+  # P6 distro path: $engine_dir/syd is the launcher wrapper when syd.bin sits
+  # beside it, and write-lock must hear that via --distro-binary. Without it
+  # the wrapper path satisfies the sourceBuild version-suffix check and the
+  # witness overwrites the sourceBuild pin with the wrapper's hash (the
+  # 2026-11-30 session diff printed exactly that: sourceBuild.binary.sha256
+  # db994415 -> c7f7943, a false divergence — setup.sh passes the flag).
+  lock_args=(--repo-lock syd.lock --engine "$engine_dir/syd" --out "$work/machine-lock-check.json")
+  if [ -f "$engine_dir/syd.bin" ]; then
+    lock_args+=(--distro-binary "$engine_dir/syd.bin")
+  fi
+  log_phase lock-diff node --experimental-strip-types src/setup.ts write-lock "${lock_args[@]}"
   record lock-diff $?
+  # The witness must reproduce the INSTALLED pin, not just any lock: the same
+  # six fields the machine lock pins. A mismatch means the installed lock is
+  # stale or corrupted (e.g. written by a setup that used a different engine).
+  if [ -f "$HOME/.local/opt/syd.lock" ] && [ -f "$work/machine-lock-check.json" ]; then
+    log_phase lock-verify python3 - "$HOME/.local/opt/syd.lock" "$work/machine-lock-check.json" <<'PY'
+import json, sys
+
+def pick(path):
+    d = json.load(open(path))
+    e, s, b = d.get("engine") or {}, d.get("sourceBuild") or {}, d.get("distroBuild") or {}
+    return [e.get("path"), (e.get("binary") or {}).get("sha256"),
+            s.get("installedPath"), (s.get("binary") or {}).get("sha256"),
+            b.get("installedPath"), (b.get("binary") or {}).get("sha256")]
+
+names = ["engine.path", "engine.binary.sha256", "sourceBuild.installedPath",
+         "sourceBuild.binary.sha256", "distroBuild.installedPath", "distroBuild.binary.sha256"]
+a, b = pick(sys.argv[1]), pick(sys.argv[2])
+print("lock-verify:", "match" if a == b else "MISMATCH")
+for name, x, y in zip(names, a, b):
+    if x != y:
+        print(f"  {name}: installed={x} witness={y}")
+sys.exit(0 if a == b else 1)
+PY
+    record lock-verify $?
+  else
+    record lock-verify 1 "installed lock or regenerated witness missing"
+  fi
 fi
 
 # --- 6. AppArmor/sysctl state (phase-4a input) --------------------------------
