@@ -37,3 +37,13 @@ deny/lpath,npath,rpath,wpath,cpath,tpath+@ROOT@/secret
 # any port (the server binds an ephemeral one); bind stays denied, and the
 # credential file itself stays out of grant, which is the posture under test.
 allow/net/connect+loopback!0-65535
+# d10 execs the distro interpreter inside the sandbox. Ubuntu's
+# /usr/bin/python3.12 is NOT position independent (machine log 2026-11-30:
+# "ELF is not Position Independent Executable (PIE)", ctx=exec op=check_elf),
+# and syd's ELF hardening blocks the exec unless this trace flag is set.
+# syd's own paludis testing profile sets the same flag for the same reason
+# (distros ship non-PIE interpreters, src/config.rs); the nopie include is
+# exactly this one line. The corpus measures path and mmap semantics, not
+# exec hardening, so the deviation is explicit and narrow: no other
+# allow_unsafe_* flag is granted.
+trace/allow_unsafe_exec_nopie:true

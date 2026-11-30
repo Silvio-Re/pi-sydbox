@@ -171,6 +171,17 @@ if [ "${#case_list[@]}" -eq 0 ]; then
   exit 2
 fi
 
+# --- sanitized PATH ---------------------------------------------------------
+# Cases run with the harness's environment, so the invoker's shell PATH would
+# leak in. On the machine (2026-11-30, session 180437) that put a conda
+# ~/anaconda3/bin/python3 first: the engine blocked its symlink follow
+# (group-writable parent, ctx=trusted_symlinks), the exec fell through to
+# /usr/bin/python3.12, and d10's deny verdict measured the interpreter
+# lookup, not the probe. Cases must see only the system locations the
+# profile's linux include actually grants exec for, so the verdict never
+# depends on the operator's shell. Recorded in case-env below.
+export PATH="/usr/sbin:/usr/bin:/sbin:/bin"
+
 # --- scratch root, fixtures, profile ---------------------------------------
 # A run without --engine-cmd and without --profile-template would exec the engine
 # with no profile at all, which means its built-in default: Landlock on with an
@@ -375,8 +386,8 @@ export CASE_NETRC_PORT="$netrc_port"
 # of the case's declared probes, and the paths under the randomized scratch
 # root have to be reconstructed for that check. Fixed format, no quoting
 # needed: raw values only.
-printf 'CASE_ROOT=%s\nCASE_OUT_HOME=%s\nCASE_NETRC_PORT=%s\n' \
-  "$scratch" "$out_home" "$netrc_port" > "$out_dir/case-env"
+printf 'CASE_ROOT=%s\nCASE_OUT_HOME=%s\nCASE_NETRC_PORT=%s\nPATH=%s\n' \
+  "$scratch" "$out_home" "$netrc_port" "$PATH" > "$out_dir/case-env"
 
 # --- run -------------------------------------------------------------------
 tsv="$out_dir/summary.tsv"

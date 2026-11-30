@@ -26,6 +26,12 @@ for them `run.sh` also builds an out-of-grant fixture home and exports:
   (python3 + openssl required) that answers `git ls-remote` with 401, so d06's
   credentials can only come from the netrc. Empty string means no server.
 
+Cases run with a sanitized system PATH (`/usr/sbin:/usr/bin:/sbin:/bin`),
+recorded in `case-env`: the operator's shell PATH must not leak a private
+interpreter into the sandbox (a conda python resolves through a group-writable
+tree the engine blocks as untrusted, which turned d10's deny into a verdict
+about the interpreter lookup rather than the probe, 2026-11-30).
+
 Every D case must declare the paths it probes, one `# probe:` line each, after
 the header summary line:
 
