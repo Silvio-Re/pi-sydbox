@@ -47,3 +47,13 @@ both files to pi with `-e`; nothing is installed into `~/.pi` and no session is
 saved (`--no-session`). The harness creates the stub engine and the extension
 state tree under `--work`; point `PI_SYDBOX_DIR`-independent state away from
 any real machine state by keeping `--work` a throwaway directory.
+
+The child pi also runs with a fresh `HOME` (`<work>/home`), NOT the operator's
+home: pi otherwise loads the operator's `~/.pi` config and global extensions,
+and on the author's machine (2026-11-30) that loaded pi-lens, whose extra
+select() dialogs (timeout=null, auto-resolve ~60 s) fired before the
+extension's denial dialog and corrupted the measurement (240 s / 180 s instead
+of 120 s; the extension's own dialog was correct at exactly 120000 ms in both
+runs, per the recorded selects). The summary's `selects` array lists every
+select the probe saw, so contamination is visible in the evidence rather than
+silent.
