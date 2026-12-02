@@ -13,7 +13,12 @@
   install-distro comment, src/index.ts comment, two test comments).
   The rule itself is recorded in the post-mortem header and the
   ROADMAP standing rules so it governs future work: no surface, agent
-  or human, reintroduces the term.
+  or human, reintroduces the term. Follow-up (PR #22): the first sweep
+  was case-sensitive and missed two uppercase occurrences in
+  tools/flip-drill/run-drill.sh (the run warning and the
+  runs-on-the-server note); both rewritten, sweep re-verified
+  case-insensitively, zero occurrences remain outside the rule
+  statements.
 
 - Deep-review finding 5 landed as a maintainer decision (2026-12-02):
   the syd.log no-rotation stance is ACCEPTED for the soak — the log has

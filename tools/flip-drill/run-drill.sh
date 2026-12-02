@@ -23,7 +23,7 @@
 #     back if anything — failure, Ctrl-C, TERM — leaves the server on
 #     pi-sydbox.
 #
-# THIS SCRIPT RUNS ON THE BOX AND EDITS THE PRODUCTION pi SETTINGS. Nothing
+# THIS SCRIPT RUNS ON THE PRODUCTION SERVER AND EDITS THE PRODUCTION pi SETTINGS. Nothing
 # here is executed by any agent without the maintainer's explicit go-ahead.
 #
 # Usage (from the repo root of a CLEAN checkout, e.g. ~/pi-sydbox):
@@ -233,7 +233,7 @@ python3 tools/flip-drill/settings.py dump --file "$pi_settings" >"$work/settings
   printf 'settings backup: %s\n' "$work/settings.json.pre-drill"
 } | tee "$work/summary.txt"
 if [ "$state" != "restored" ]; then
-  printf 'THE BOX MAY NOT BE ON %s — restore settings from %s and verify\n' \
+  printf 'THE PRODUCTION SERVER MAY NOT BE ON %s — restore settings from %s and verify\n' \
     "$competitor_spec" "$work/settings.json.pre-drill" >&2
 fi
 if [ "$failures" -ne 0 ]; then
