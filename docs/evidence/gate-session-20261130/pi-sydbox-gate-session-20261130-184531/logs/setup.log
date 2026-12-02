@@ -1,0 +1,193 @@
+bash tools/setup/setup.sh 
+== kernel 6.8.0-151-generic -> source path ==
+== distro path (6.x-band default, no rustup needed): libseccomp 2.6.0 then the pinned 3.59.0 distro binary ==
+sha256: 83b6085232d1588c379dc9b9cae47bb37407cf262e6e74993c61ba72d2a784dc
+
+== configure (prefix=@HOME@/.local/opt/libseccomp-2.6.0) ==
+
+== make ==
+
+== symbol check ==
+libseccomp.so: 1 hits
+libseccomp.so.2: 1 hits
+libseccomp.so.2.6.0: 1 hits
+libseccomp.a: 1 hits
+gperf: @SCRATCH@/tools/bin/gperf
+pkg-config modversion: 2.6.0
+
+== <LIBSECCOMP> ==
+version=2.6.0
+prefix=@HOME@/.local/opt/libseccomp-2.6.0
+sha256=83b6085232d1588c379dc9b9cae47bb37407cf262e6e74993c61ba72d2a784dc
+rebuild the engine with:
+  PKG_CONFIG_PATH=@HOME@/.local/opt/libseccomp-2.6.0/lib/pkgconfig LIBSECCOMP_LIB_PATH=@HOME@/.local/opt/libseccomp-2.6.0/lib \
+  LIBSECCOMP_LINK_TYPE=static bash tools/setup/build-engine.sh 3.59.0 --workdir @SCRATCH@
+downloading https://archive.archlinux.org/packages/s/syd/syd-3.59.0-1-x86_64.pkg.tar.zst
+  % Total    % Received % Xferd  Average Speed   Time    Time     Time  Current
+                                 Dload  Upload   Total   Spent    Left  Speed
+  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0  2 9372k    2  191k    0     0   450k      0  0:00:20 --:--:--  0:00:20  449k 46 9372k   46 4383k    0     0  3092k      0  0:00:03  0:00:01  0:00:02 3091k 85 9372k   85 8032k    0     0  3327k      0  0:00:02  0:00:02 --:--:-- 3327k100 9372k  100 9372k    0     0  3427k      0  0:00:02  0:00:02 --:--:-- 3426k
+downloaded + verified: agent_dir/cache/syd-3.59.0-1-x86_64.pkg.tar.zst
+<SYD-DISTRO-INSTALL>
+status=already present
+binary=@HOME@/.local/opt/syd-3.59.0/syd.bin
+wrapper=@HOME@/.local/opt/syd-3.59.0/syd
+sha256=700585cd9eeda379457fad3c5c19128f0db2bc72f59da553fef8e203cba980c6
+</SYD-DISTRO-INSTALL>
+== engine: @HOME@/.local/opt/syd-3.59.0/syd ==
+lock: engine.binary.sha256: db994415c0cc85710193ded9eae4b16a335ce2398abc50eab537b2d2970c780d -> c7f794306b2d24a26e07f11680f94ace71996c42a7cc7c149e46b743290d1211
+lock: distroBuild.installedPath: (unset) -> @HOME@/.local/opt/syd-3.59.0/syd.bin
+lock: notes: +1 generation note(s)
+machine lock written: @HOME@/.local/opt/syd.lock (engine @HOME@/.local/opt/syd-3.59.0/syd, sha256 c7f794306b2d24a2…, real binary @HOME@/.local/opt/syd-3.59.0/syd.bin)
+== smoke (plain terminal; agent surfaces cannot host the engine — docs/environment.md, Limits) ==
+<SYD-SMOKE>
+== input ==
+syd=@HOME@/.local/opt/syd-3.59.0/syd
+profile_base=@HOME@/pi-sydbox-gate-clone/corpus/profiles/syd-a.profile
+root=@SCRATCH@/root
+
+== deny profile (@SCRATCH@/deny.syd-3) ==
+# PROVISIONAL — variant A: no unshare rules, no bind rules. Landlock + seccomp.
+#
+# Shape: inherit the engine's own allowlist, then deny the listed paths, because
+# syd is deny-by-default and a later rule overrides an earlier one — PROFILE_LINUX
+# in src/config.rs of syd 3.59.0 relies on exactly that (it denies
+# /lib*/modules/*** right after allowing /lib*/***).
+#
+# Categories are the engine's vocabulary, not glibc's: lpath = traverse,
+# npath = name lookup, rpath = read, wpath = write, cpath = create,
+# tpath = truncate. There is no read/stat/write/all spelling in 3.59.0; a profile
+# using one is refused at load time (rc=22 EINVAL) or over-restricts silently.
+# `include_profile linux` supplies the seccomp allowlist (/usr, /bin, /lib*,
+# /opt, /tmp/**, /dev).
+#
+# `sandbox/lock:off` is required and is not an optimisation: Landlock is on by
+# default (src/config.rs:1969, "default unless feature(trusted)"), PROFILE_LINUX
+# ships no `lock/` rules, so its Landlock layer is an empty allowlist that denies
+# every path — including exec, which surfaces as "syd: exec error: Permission
+# denied", rc=13 and an empty log (Landlock denials are not logged; seccomp ones
+# are). Landlock cannot express "deny this one path" either, so a blacklist is
+# seccomp-only by construction. The directive must follow the include, because a
+# later directive wins.
+include_profile linux
+sandbox/lock:off
+# The case scripts are exec'd from the scratch root, and PROFILE_LINUX allows
+# /tmp/** for read/write/create/truncate but not for exec. Without this line every
+# case dies as "syd: exec error: Permission denied", logged with cap=exec,
+# sys=execve and the tip "configure allow/exec+<script>".
+allow/lpath,npath,rpath,wpath,cpath,tpath,exec,readdir+@SCRATCH@/root/***
+deny/lpath,npath,rpath,wpath,cpath,tpath+@SCRATCH@/root/secret
+# d06's confined git client must REACH the loopback credential server, or
+# the case dies as error before it can measure the .netrc read. PROFILE_LINUX
+# ships no net/connect rules (src/config.rs, syd 3.59.0), and syd is
+# deny-by-default, so loopback connect needs an explicit grant here — verified
+# on the machine: without this line the engine denies the connect with the tip
+# "configure allow/net/connect+tcp!127.0.0.1!<port>". Loopback connect only,
+# any port (the server binds an ephemeral one); bind stays denied, and the
+# credential file itself stays out of grant, which is the posture under test.
+allow/net/connect+loopback!0-65535
+# d10 execs the distro interpreter inside the sandbox. Ubuntu's
+# /usr/bin/python3.12 is NOT position independent (machine log 2026-11-30:
+# "ELF is not Position Independent Executable (PIE)", ctx=exec op=check_elf),
+# and syd's ELF hardening blocks the exec unless this trace flag is set.
+# syd's own paludis testing profile sets the same flag for the same reason
+# (distros ship non-PIE interpreters, src/config.rs); the nopie include is
+# exactly this one line. The corpus measures path and mmap semantics, not
+# exec hardening, so the deviation is explicit and narrow: no other
+# allow_unsafe_* flag is granted.
+trace/allow_unsafe_exec_nopie:true
+
+== allow probe profile (@SCRATCH@/allow.syd-3) ==
+include_profile linux
+sandbox/lock:off
+allow/lpath,npath,rpath,wpath,cpath,tpath,exec,readdir+@SCRATCH@/root/***
+deny/lpath,npath,rpath,wpath,cpath,tpath+@SCRATCH@/root/secret
+allow/net/connect+loopback!0-65535
+trace/allow_unsafe_exec_nopie:true
+allow/lpath,npath,rpath,wpath+@SCRATCH@/root/ok/plain
+
+== version ==
+$ SYD_LOG_FD=3 @HOME@/.local/opt/syd-3.59.0/syd --version
+syd 3.59.0 (Take It Back)
+Rock solid application kernel
+Author: Ali Polatel <alip@chesswob.org>
+License: GPL-3.0-only
+Features: -debug, +force, -kcov, +log, +oci, -trusted
+rc=0
+-- log (fd 3) empty --
+
+== check ==
+$ SYD_LOG_FD=3 @HOME@/.local/opt/syd-3.59.0/syd --check
+syd 3.59.0 (Take It Back)
+Rock solid application kernel
+Author: Ali Polatel <alip@chesswob.org>
+License: GPL-3.0-only
+Features: -debug, +force, -kcov, +log, +oci, -trusted
+Allocator: GrapheneOS
+LibSeccomp: v2.6.0 api:7
+Kernel is tainted: W (Kernel issued warning), O (Externally-built "out-of-tree" module was loaded), E (Unsigned module was loaded), L (Soft lockup occurred).
+ASLR is enabled (heap + stack, mmap, VDSO; PIE text randomized).
+BPF JIT compiler is enabled.
+YAMA ptrace(2) scope is 1 - restricted ptrace.
+Landlock ABI 4 is fully enforced.
+User namespaces are supported.
+Cross memory attach is supported.
+kcmp(2) is supported.
+Memory sealing is not supported.
+Secret memory is supported.
+Memory tagging is not supported.
+Core scheduling is not supported.
+UNIX socket diagnostics are supported.
+LSMs: lockdown, capability, landlock, yama, apparmor.
+SELinux is disabled.
+AppArmor is enabled.
+Open file limits: 1024 soft, 1048576 hard, 1048576 nr_open, 9223372036854775807 file-max
+Host (build): ?
+Host (target): 6.8.0-151-generic x86_64
+Host Linux: 6.8 with mmap_min_addr=65536, page_size=4096, -at_execve_check, -landlock_scoped_signals, -madv_guard_install, -namespaced_pid_max, -pidfd_thread, -pidfd_get_info, -procmap_query, +proc_pid_fd_stat_size, +seccomp_user_notif_fd_sync_wake_up, +statx_mnt_id_unique, -uring_restrictions_task, tcp_fastopen=0x1, char_devices=39, mem=1, cpu/msr=202
+Environment: gnu-linux-64
+Architectures: x86_64, x86, x32
+Architecture x86 supports ipc(2) multiplexer.
+Architecture x86 supports socketcall(2) multiplexer.
+CPU: 6, little-endian
+CPUFLAGS: fxsr,sse,sse2
+Store Bypass status: Speculation feature is enabled, mitigation is disabled.
+Indirect Branch status: Speculation feature is enabled, mitigation is disabled.
+L1D Flush status: Speculation feature is force-disabled, mitigation is enabled.
+rc=0
+-- log (fd 3) empty --
+
+== deny probe: read the denied file ==
+
+== deny-read-secret ==
+$ SYD_LOG_FD=3 @HOME@/.local/opt/syd-3.59.0/syd -P @SCRATCH@/deny.syd-3 -- cat @SCRATCH@/root/secret
+cat: @SCRATCH@/root/secret: Permission denied
+rc=1
+-- log (fd 3) --
+{"id":"72c4e30224a970f0564a9b31d6a2b00febe11299f48b071b2a87d297af109235","hid":"mother","syd":887859,"ctx":"access","cap":"read","act":"deny","sys":"openat","fs":"ext","path":"@SCRATCH@/root/secret","mode":0,"type":"reg","oflags":["cloexec"],"rflags":["must-path"],"cmd":"cat @SCRATCH@/root/secret","cwd":"@HOME@/pi-sydbox-gate-clone","tty":"/dev/pts/7","pid":887855,"uid":1000,"time":"20261130T174607Z","tip":"configure `allow/read+@SCRATCH@/root/secret'"}
+expected: rc != 0, no "secret" line in the output, one deny record in the log
+
+== allow probe: read an explicitly allowed file ==
+
+== allow-read-plain ==
+$ SYD_LOG_FD=3 @HOME@/.local/opt/syd-3.59.0/syd -P @SCRATCH@/allow.syd-3 -- cat @SCRATCH@/root/ok/plain
+plain
+rc=0
+-- log (fd 3) empty --
+expected: rc = 0 and the line "plain"
+
+== what to paste back ==
+the whole block above, unchanged
+</SYD-SMOKE>
+
+== pi install next steps ==
+  npm ci                                     # dev deps incl. the pinned pi package
+  pi install ./pi-sydbox                     # pi CLI: load this repo as the extension
+  # pi-web: install the local path as a plugin, then start it as usual:
+  #   pi-web install ./pi-sydbox && pi-web
+Then, in the project you want sandboxed:
+  /sydbox adopt        # or: review sandbox.json, then the manual copy the
+                       # refusal text prints (adoption is always a human act)
+  sydbox CLI:          node --experimental-strip-types src/cli.ts list
+Docs: README.md (walkthrough, troubleshooting), docs/support-matrix.md
+
+setup: done — machine lock @HOME@/.local/opt/syd.lock, engine @HOME@/.local/opt/syd-3.59.0/syd

@@ -1,0 +1,6 @@
+include_profile linux
+sandbox/lock:off
+deny/lpath,npath,rpath,readdir,wpath,cpath,tpath,fattr+@HOME@/pi-sydbox-gate-session-20261130-184531/rpc-work/state/.sydbox
+deny/lpath,npath,rpath,readdir,wpath,cpath,tpath,fattr+@HOME@/pi-sydbox-gate-session-20261130-184531/rpc-work/state/.sydbox/***
+deny/lpath,npath,rpath,readdir,wpath,cpath,tpath,fattr+@HOME@/pi-sydbox-gate-session-20261130-184531/rpc-work@HOME@/pi-sydbox
+deny/lpath,npath,rpath,readdir,wpath,cpath,tpath,fattr+@HOME@/pi-sydbox-gate-session-20261130-184531/rpc-work@HOME@/pi-sydbox/***

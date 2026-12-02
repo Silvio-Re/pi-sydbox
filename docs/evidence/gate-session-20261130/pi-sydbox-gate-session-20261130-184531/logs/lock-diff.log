@@ -1,0 +1,4 @@
+lock: engine.binary.sha256: db994415c0cc85710193ded9eae4b16a335ce2398abc50eab537b2d2970c780d -> c7f794306b2d24a26e07f11680f94ace71996c42a7cc7c149e46b743290d1211
+lock: distroBuild.installedPath: (unset) -> @HOME@/.local/opt/syd-3.59.0/syd.bin
+lock: notes: +1 generation note(s)
+machine lock written: @HOME@/pi-sydbox-gate-session-20261130-184531/machine-lock-check.json (engine @HOME@/.local/opt/syd-3.59.0/syd, sha256 c7f794306b2d24a2…, real binary @HOME@/.local/opt/syd-3.59.0/syd.bin)

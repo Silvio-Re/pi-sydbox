@@ -1,0 +1,5 @@
+run: results/m6-4b/summary.tsv
+golden rows passed: 3 (from 1 file(s) in @HOME@/pi-sydbox-gate-clone/expectations)
+D cases checked: 14 (deny verdicts with a backing record: 13)
+p cases: 1 (never compared)
+PASS

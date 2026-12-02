@@ -2,6 +2,21 @@
 
 ## [Unreleased]
 
+- Machine gate session executed and evidenced
+  (docs/evidence/gate-session-20261130/, run 2026-11-30/12-02 on the
+  maintainer's 6.8 box at b0e6faa): corpus 15/15 and gate PASS on both
+  labels (distro pair wrapper c7f7943/binary 700585cd, maintainer build
+  db994415), phase-4b green at the stock sysctl after the reboot, then the
+  documented rollback to the production setting executed and verified
+  while landstrip remains in production. The P1 engine pass and the M2
+  witness landed with this run; P3 and M6 ledger rows closed. Three
+  session-discovered defects were fixed on main before the green run
+  (PRs #10-#13): the @PROFILE@ placeholder, the resumable distro
+  download, the lock witness --distro-binary + lock-verify phase, the
+  loopback connect grant for d06, and the sanitized corpus PATH +
+  trace/allow_unsafe_exec_nopie for d10 (both unbacked deny verdicts were
+  refused by the gate's case-integrity rule, as designed).
+
 - tools/gate-session.sh: one-command runner for the scripted part of the
   gate machine session (P4 section of docs/ROADMAP.md). Invoke it from any
   checkout: the script pulls it --ff-only and stages a fresh NATIVE clone
