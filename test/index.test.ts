@@ -221,6 +221,55 @@ test("M3: an engine outside the machine pin is refused, and a recorded engine is
       else process.env.PI_SYDBOX_LOCK = savedLock;
     }
   });
+
+  // Variant D: aliased pins — sourceBuild.installedPath and engine.path record
+  // the SAME path with DIFFERENT hashes (the P6 distro state: the source build
+  // once occupied the path, the launcher wrapper occupies it now, engine.path
+  // pins the wrapper). The gate must validate against every pin for the path,
+  // not the first one; first-pin-wins blocked the maintainer's production box
+  // (2026-12-02) because the stale sourceBuild hash never matches the wrapper.
+  await wiring(async (dir, handlers) => {
+    const engine = join(dir, "syd"); // the engine wiring resolved
+    const sha = createHash("sha256").update(readFileSync(engine)).digest("hex");
+    const lock = join(dir, "syd.lock");
+    writeFileSync(lock, JSON.stringify({
+      sourceBuild: { installedPath: engine, binary: { sha256: "00".repeat(32) } },
+      engine: { path: engine, binary: { sha256: sha } },
+    }));
+    const savedLock = process.env.PI_SYDBOX_LOCK;
+    process.env.PI_SYDBOX_LOCK = lock;
+    try {
+      const ui = new UiProbe("Deny");
+      const ctx = { cwd: dir, ui: { select: ui.select, notify: ui.notify } };
+      const verdict = await handlers.get("tool_call")?.({ toolName: "bash", input: { command: "echo hi" } }, ctx);
+      assert.equal(verdict, undefined, "the wrapper matches the engine pin even when a stale sourceBuild pin aliases the path");
+    } finally {
+      if (savedLock === undefined) delete process.env.PI_SYDBOX_LOCK;
+      else process.env.PI_SYDBOX_LOCK = savedLock;
+    }
+  });
+
+  // Variant E: aliased pins, but the binary matches NEITHER — still refused.
+  await wiring(async (dir, handlers) => {
+    const engine = join(dir, "syd");
+    const lock = join(dir, "syd.lock");
+    writeFileSync(lock, JSON.stringify({
+      sourceBuild: { installedPath: engine, binary: { sha256: "01".repeat(32) } },
+      engine: { path: engine, binary: { sha256: "02".repeat(32) } },
+    }));
+    const savedLock = process.env.PI_SYDBOX_LOCK;
+    process.env.PI_SYDBOX_LOCK = lock;
+    try {
+      const ui = new UiProbe("Deny");
+      const ctx = { cwd: dir, ui: { select: ui.select, notify: ui.notify } };
+      const verdict = (await handlers.get("tool_call")?.({ toolName: "bash", input: { command: "echo hi" } }, ctx)) as { block?: boolean; reason?: string };
+      assert.equal(verdict.block, true, "a binary matching no recorded pin for its path is refused");
+      assert.match(verdict.reason ?? "", /engine binary hash mismatch/, "the refusal still names the hash failure");
+    } finally {
+      if (savedLock === undefined) delete process.env.PI_SYDBOX_LOCK;
+      else process.env.PI_SYDBOX_LOCK = savedLock;
+    }
+  });
 });
 
 type CommandHandler = (args: string, ctx: unknown) => Promise<void> | void;
