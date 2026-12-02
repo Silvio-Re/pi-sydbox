@@ -490,6 +490,16 @@ export default function activate(pi: PiApi): void {
    * engines this session may run: an env override to some other binary —
    * exactly like the scan in resolveEngine — is refused rather than trusted
    * (external-review M3, same stance as C5).
+   *
+   * Aliased pins: the P6 distro path records sourceBuild.installedPath and
+   * engine.path as the SAME path with DIFFERENT hashes — the source build
+   * once occupied that path, install-distro replaced it with the launcher
+   * wrapper, and the machine lock pins the wrapper under engine.path while
+   * sourceBuild keeps its historical claim. First-pin-wins picked the stale
+   * sourceBuild hash and blocked every bash call on the maintainer's box
+   * (2026-12-02, production incident). The stance is unchanged: the binary
+   * must hash to one of the pins this machine recorded for its path, and
+   * matching none of them is still a refusal.
    */
   const gateEngine = (st: SessionState, engine: string, env: NodeJS.ProcessEnv = process.env): string | null => {
     if (st.engineGated) return null;
@@ -524,14 +534,16 @@ export default function activate(pi: PiApi): void {
       { path: lock.engine?.path, sha256: lock.engine?.binary?.sha256 },
     ];
     const named = pinned.filter((entry): entry is { path: string; sha256?: string } => typeof entry.path === "string");
-    const match = named.find((entry) => entry.path === engine);
-    if (match === undefined) {
+    const pins = named.filter((entry) => entry.path === engine);
+    if (pins.length === 0) {
       const names = named.map((entry) => entry.path);
       return `engine ${engine} is not one the machine pin records (${names.join(", ") || "none"}) — refusing an unvalidated engine`;
     }
-    if (typeof match.sha256 !== "string") return null; // pinned by path only: the path IS the pin
+    // A path-only pin is the pin; otherwise the file must hash to one of the
+    // hashes this machine recorded for its path (see the aliased-pins note).
+    if (pins.some((entry) => typeof entry.sha256 !== "string")) return null;
     const got = createHash("sha256").update(readFileSync(engine)).digest("hex");
-    if (got !== match.sha256) return `engine binary hash mismatch: ${engine}`;
+    if (!pins.some((entry) => entry.sha256 === got)) return `engine binary hash mismatch: ${engine}`;
     return null;
   };
 
