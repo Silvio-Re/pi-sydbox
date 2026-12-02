@@ -1,0 +1,7 @@
+date: 2026-12-02T15:04:03+01:00
+uname: Linux silvio-VirtualBox 6.8.0-151-generic #151-Ubuntu SMP PREEMPT_DYNAMIC Wed Nov 11 01:28:36 UTC 2026 x86_64 x86_64 x86_64 GNU/Linux
+arch: x86_64
+node: v22.22.2
+npm: 10.9.7
+repo: @HOME@/pi-sydbox-gate-clone
+band: source

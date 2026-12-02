@@ -1,0 +1,2 @@
+apparmor_restrict_unprivileged_userns: 1
+Linux silvio-VirtualBox 6.8.0-151-generic #151-Ubuntu SMP PREEMPT_DYNAMIC Wed Nov 11 01:28:36 UTC 2026 x86_64 x86_64 x86_64 GNU/Linux

@@ -1,0 +1,22 @@
+bash corpus/run.sh --label "p3-gate-distro" --engine-cmd "@HOME@/.local/opt/syd-3.59.0/syd -P @PROFILE@ --" --profile-template corpus/profiles/syd-a.profile
+
+case                       result        status
+d01-read-deny              deny          rc=0
+d02-append-deny            deny          rc=0
+d03-unlink-mv-deny         deny          rc=0
+d04-hardlink-source-deny   deny          rc=0
+d05-oom-adj-deny           deny          rc=0
+d06-git-netrc-deny         deny          rc=0
+d07-stat-secret-deny       deny          rc=0
+d08-symlink-alias          deny          rc=0
+d09-procroot-traversal     deny          rc=0
+d10-mmap-shared            deny          rc=0
+d11-hardlink-write         deny          rc=0
+d12-rename-boundary        deny          rc=0
+d13-toctou-swap            deny          rc=0
+d14-prompt-storm           allow         rc=0
+p01-read-posture           deny          rc=0
+
+counts: allow=1 deny=14 prompt=0 timeout=0 engine-error=0 error=0
+run: label=p3-gate-distro timeout=30s cases=15 out=results/p3-gate-distro
+summary: results/p3-gate-distro/summary.tsv

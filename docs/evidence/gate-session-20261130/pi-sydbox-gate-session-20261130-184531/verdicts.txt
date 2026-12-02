@@ -1,0 +1,7 @@
+
+== verdicts ==
+setup      rc=0 skipped (--skip-setup or --phase-4b)
+npm-ci     rc=0 
+sysctl     rc=0 back to 1
+corpus-m6-4b rc=0 
+gate-m6-4b rc=0 

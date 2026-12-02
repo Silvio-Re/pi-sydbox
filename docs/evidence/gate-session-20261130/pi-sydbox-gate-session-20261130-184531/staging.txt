@@ -1,0 +1,4 @@
+source checkout: @HOME@/pi-sydbox
+staged clone:   @HOME@/pi-sydbox-gate-clone
+source HEAD: b0e6faaf8f663f7ee187b40207cc2c63a39c3746
+clone HEAD:  b0e6faaf8f663f7ee187b40207cc2c63a39c3746

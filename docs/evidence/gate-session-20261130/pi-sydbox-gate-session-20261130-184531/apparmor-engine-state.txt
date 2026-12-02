@@ -1,0 +1,6 @@
+apparmor_restrict_unprivileged_userns: 1
+-rw-r--r-- 1 root root 2495 oct.  26 11:16 /etc/apparmor.d/landstrip-userns
+engine wrapper sha256: c7f794306b2d24a26e07f11680f94ace71996c42a7cc7c149e46b743290d1211
+engine binary sha256: 700585cd9eeda379457fad3c5c19128f0db2bc72f59da553fef8e203cba980c6
+syd 3.59.0 (Take It Back)
+Rock solid application kernel
