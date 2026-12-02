@@ -183,6 +183,13 @@ claimed. Evidence: docs/evidence/p3-gate-20261126/. The supervisor arranges
 the gate on an unsandboxed machine; the second-band (>= 7.2) evidence and
 the P1 engine pass still land with that run.
 
+EXECUTED 2026-11-30/12-02: the machine session 20261130-184531 ran the
+full scripted gate on the author's 6.8 box — corpus 15/15 and gate PASS on
+both labels (distro pair and maintainer build), phase-4b green at the
+stock sysctl; the P1 engine pass and the M2 witness landed with it
+(docs/evidence/gate-session-20261130/). The >= 7.2 kernel band stays
+pending: signature-verified only, execution still not claimed.
+
 MAINTAINER DECISION 2026-11-26: the gate folds into the M6 canonical
 session on the author's 6.8 machine — the not-the-author clause of Gate P3
 is WAIVED (an agent surface cannot host the engine at all, measured twice
@@ -300,13 +307,13 @@ reorder rows.
 | M1 golden + evidence handover | machine | none | done (35144ce) | `expectations/landstrip.tsv`, `docs/evidence/m1-20261125/README.md` |
 | P1 provable claims | vm | M1 | done (PR #2, squash-merged d899865) | `corpus/d/` + `corpus/p/`, `tools/gate.sh` + `tools/golden-tsv.sh` + `tools/case-integrity.sh`, `expectations/`; engine-backed corpus + gate run lands at Gate P3 |
 | P2 host contracts and drift automation | vm | P0 | done (docs/evidence/p2-contract-drill-20261126/, docs/evidence/p2-drift-report-20261126.txt) | `test/pi-contract.test.ts`, `docs/support-matrix.md`, `tools/weekly-check.sh` + `tools/drift-report.py`, `syd.lock` (`hosts`) |
-| P3 clone-to-usable | vm | P1, P2.2 | stage A done and merged; gate folded into the M6 canonical session (maintainer decision 2026-11-26, not-the-author clause waived) — execution pending that session; the blocked-gate evidence stays at docs/evidence/p3-gate-20261126/ | `tools/setup/setup.sh` + `src/setup.ts` + `test/setup.test.ts`, `src/cli.ts` + `test/cli.test.ts`, README, `test/pi-contract.test.ts` (transform + prompt + command surfaces), `docs/evidence/p3-gate-20261126/` |
+| P3 clone-to-usable | vm | P1, P2.2 | done (gate executed green in the machine session 20261130-184531: corpus 15/15 and gate PASS on both labels, docs/evidence/gate-session-20261130/; the earlier blocked attempt stays recorded at docs/evidence/p3-gate-20261126/) | `tools/setup/setup.sh` + `src/setup.ts` + `test/setup.test.ts`, `src/cli.ts` + `test/cli.test.ts`, README, `test/pi-contract.test.ts` (transform + prompt + command surfaces), `docs/evidence/gate-session-20261130/` |
 | M2 kernel-band witness | machine | P0 | folded (into M6) | tasks listed in its order text |
 | M3 pi-web auto-deny confirm | machine | P0.1 | folded (into M5) | tasks listed in its order text |
 | P6 distro engine path | vm | P3 (Stage A) | done (PR #6 squash-merged as 509f7ac; supervisor verification in the merge commit) | `syd.lock` (`distroBuild`), `tools/setup/install-distro.sh`, `tools/setup/setup.sh` (`--build-from-source`), `src/setup.ts` + `test/setup.test.ts` |
-| M4 flip drills | machine | P3 | todo | |
+| M4 flip drills | machine | P3 | first drill done 2026-12-02 (flip to `npm:pi-landstrip@0.20.29` and back to the local checkout, both installs green, a pi session with a bash command verified on each side); second drill rides the soak | |
 | M5 soak | machine | M4, P0.1 | todo | |
-| M6 AppArmor + reboot + rollback | machine | M4 | todo | |
+| M6 AppArmor + reboot + rollback | machine | M4 | done (docs/evidence/gate-session-20261130/): maintainer-engine backup, reboot drill, phase-4b green at the stock sysctl, then the documented rollback to the production setting executed and verified while landstrip remains in production (maintainer decision 2026-12-01); the `landstrip-userns` conffile removal and the sysctl cleanup move to M7 with the decommission | |
 | M7 decommission landstrip | machine | M5, M6 | todo | |
 | P5 release v1.0.0 | vm | all above | todo | |
 
