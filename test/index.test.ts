@@ -272,6 +272,56 @@ test("M3: an engine outside the machine pin is refused, and a recorded engine is
   });
 });
 
+test("coexistence guard: bash is refused while a competing sandbox extension is active (2026-12-02)", async () => {
+  const guardCase = async (settings: Record<string, unknown> | string | null): Promise<{ blocked: boolean; reason: string }> => {
+    let verdict: { block?: boolean; reason?: string } | undefined;
+    await wiring(async (dir, handlers) => {
+      // Point the guard at a settings tree INSIDE the wiring dir, replacing the
+      // absent-agent-dir default the helper sets.
+      const agentDir = join(dir, "agent");
+      mkdirSync(agentDir, { recursive: true });
+      if (typeof settings === "string") writeFileSync(join(agentDir, "settings.json"), settings);
+      else if (settings !== null) writeFileSync(join(agentDir, "settings.json"), JSON.stringify(settings));
+      const saved = process.env.PI_CODING_AGENT_DIR;
+      process.env.PI_CODING_AGENT_DIR = agentDir;
+      try {
+        const ui = new UiProbe("Deny");
+        const ctx = { cwd: dir, ui: { select: ui.select, notify: ui.notify } };
+        verdict = (await handlers.get("tool_call")?.({ toolName: "bash", input: { command: "echo hi" } }, ctx)) as
+          | { block?: boolean; reason?: string }
+          | undefined;
+      } finally {
+        if (saved === undefined) delete process.env.PI_CODING_AGENT_DIR;
+        else process.env.PI_CODING_AGENT_DIR = saved;
+      }
+    });
+    return { blocked: verdict?.block === true, reason: verdict?.reason ?? "" };
+  };
+
+  // The production state of 2026-12-02: this extension AND landstrip both
+  // listed (pi install ADDS entries, it does not replace them).
+  const both = await guardCase({ extensions: ["../../pi-sydbox"], packages: ["npm:pi-landstrip@0.20.29"] });
+  assert.equal(both.blocked, true, "bash is refused when landstrip is also active");
+  assert.match(both.reason, /landstrip/, "the refusal names the competing entry");
+  assert.match(both.reason, /settings\.json/, "the refusal names where to remove it");
+
+  // Object-form package source with a resource filter.
+  const objectForm = await guardCase({ packages: [{ source: "npm:pi-landstrip@0.20.29", extensions: [] }] });
+  assert.equal(objectForm.blocked, true, "the object package form is detected too");
+
+  // Only this extension: runs.
+  const alone = await guardCase({ extensions: ["../../pi-sydbox"] });
+  assert.equal(alone.blocked, false, "this extension alone is not a competitor");
+
+  // No settings file at all: runs (hermetic HOMEs, fresh machines).
+  const absent = await guardCase(null);
+  assert.equal(absent.blocked, false, "an absent settings file blocks nothing");
+
+  // Malformed settings: never a false positive that would block production.
+  const broken = await guardCase("{not json");
+  assert.equal(broken.blocked, false, "unparseable settings do not block");
+});
+
 type CommandHandler = (args: string, ctx: unknown) => Promise<void> | void;
 
 function fakePi() {
@@ -300,7 +350,7 @@ async function wiring(
   const dir = mkdtempSync(join(tmpdir(), "sydbox-wire-"));
   const engine = join(dir, "syd");
   writeFileSync(engine, "#!/bin/sh\nexit 0\n", { mode: 0o755 });
-  const saved = { SYD_PATH: process.env.SYD_PATH, PI_SYDBOX_DIR: process.env.PI_SYDBOX_DIR, PI_SYDBOX_LOCK: process.env.PI_SYDBOX_LOCK };
+  const saved = { SYD_PATH: process.env.SYD_PATH, PI_SYDBOX_DIR: process.env.PI_SYDBOX_DIR, PI_SYDBOX_LOCK: process.env.PI_SYDBOX_LOCK, PI_CODING_AGENT_DIR: process.env.PI_CODING_AGENT_DIR };
   process.env.SYD_PATH = engine;
   process.env.PI_SYDBOX_DIR = dir;
   // A machine lock provisioned by `make setup` (present on any setup-complete
@@ -308,6 +358,10 @@ async function wiring(
   // refuse this wiring's stub engine — the suite must not depend on whether
   // the host happens to have one.
   process.env.PI_SYDBOX_LOCK = join(dir, "absent-syd.lock");
+  // Same isolation for the coexistence guard: the host's real
+  // ~/.pi/agent/settings.json may list landstrip (it does on the production
+  // box), which must not leak into every test.
+  process.env.PI_CODING_AGENT_DIR = join(dir, "absent-agent-dir");
   try {
     const { pi, handlers, commands } = fakePi();
     activate(pi as never);
