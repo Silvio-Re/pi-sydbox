@@ -91,9 +91,15 @@ function pushRules(lines: string[], action: "allow" | "deny", cats: string, path
  * or a unix socket path passes through verbatim.
  */
 export function netRule(addr: string): string {
+  return `allow/net/connect+${netTarget(addr)}`;
+}
+
+/** The engine's `host!port` spelling of a network target; pass-through when
+ * the addr is already in rule form (an engine-logged record addr is
+ * `{proto}!{addr}!{port}` or `{addr}!{port}`). */
+export function netTarget(addr: string): string {
   const m = /^(\[[^\]]*\]|[^:]+):([0-9]+)$/.exec(addr);
-  if (m) return `allow/net/connect+${m[1]}!${m[2]}`;
-  return `allow/net/connect+${addr}`;
+  return m !== null ? `${m[1]}!${m[2]}` : addr;
 }
 
 /** Returns human-readable violations of the ADR 0001 variant. Empty = clean. */

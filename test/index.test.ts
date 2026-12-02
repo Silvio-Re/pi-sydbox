@@ -729,6 +729,33 @@ test("a dual-spelling grant survives the project store (P0: the mapper emits two
   });
 });
 
+test("a stored dual-spelling grant suppresses the re-prompt (rerun guard; external deep review 2026-12-02)", async () => {
+  // The store splits the dual-spelling rule into single lines; a denial that
+  // recurs despite the grant produces the JOINED two-line rule again, so the
+  // old raw-string dedupe never matched a stored project/global dual-spelling
+  // grant and re-prompted forever.
+  await wiring(async (dir, handlers) => {
+    const ui = new UiProbe("Allow for this project");
+    const ctx = { cwd: dir, ui: { select: ui.select, notify: ui.notify } };
+    await handlers.get("tool_call")?.({ toolName: "bash", input: { command: "echo hi" } }, ctx);
+
+    const layout = stateLayout(dir);
+    mkdirSync(dirname(layout.logPath), { recursive: true });
+    const line = JSON.stringify({ ctx: "pid:1", cap: "read", act: "deny", sys: "openat", path: "/work/data" });
+    writeFileSync(layout.logPath, `${line}\n`);
+    await handlers.get("tool_result")?.({}, ctx);
+    assert.equal(ui.selectCalls.length, 1, "the first denial prompts");
+
+    // The same denial again, AFTER the project grant was stored: the rerun
+    // guard must recognize the stored split lines as the joined rule and
+    // suppress the second prompt.
+    const again = JSON.stringify({ ctx: "pid:2", cap: "read", act: "deny", sys: "openat", path: "/work/data" });
+    appendFileSync(layout.logPath, `${again}\n`);
+    await handlers.get("tool_result")?.({}, ctx);
+    assert.equal(ui.selectCalls.length, 1, "a denial already covered by a stored dual-spelling grant does not re-prompt");
+  });
+});
+
 test("a hanging engine self-check is blocked and named, never a pass (P0 gateEngine timeout)", async () => {
   await wiring(async (dir, handlers) => {
     // A slow engine: the self-check must be killed by the gate timeout, and a
@@ -770,7 +797,10 @@ test("a crafted denial path cannot forge prompt lines or bait a tier (P0 untrust
 test("record values are quoted and truncated in the prompt (P0 untrusted content)", () => {
   const plain = describeDenial({ cap: "read", sys: "openat", path: "/etc/hosts" }, "allow/lpath,npath,rpath,readdir+/etc/hosts");
   assert.match(plain, /syd denied "read" on "\/etc\/hosts" \("openat"\)/);
-  assert.match(plain, /Grant: allow\/lpath,npath,rpath,readdir\+\/etc\/hosts/);
+  // The rule is quoted like every other record-derived value (external deep
+  // review, 2026-12-02): the mapper validates line breaks but not other
+  // control characters, and JSON quoting escapes those too.
+  assert.match(plain, /Grant: "allow\/lpath,npath,rpath,readdir\+\/etc\/hosts"/);
 
   const flooded = describeDenial({ cap: "read", sys: "openat", path: `/x${"a".repeat(5000)}` }, "allow/lpath,npath,rpath,readdir+/x");
   assert.ok(flooded.length < 500, `a flooded name cannot flood the prompt (${flooded.length} chars)`);
@@ -778,6 +808,11 @@ test("record values are quoted and truncated in the prompt (P0 untrusted content
 
   const net = describeDenial({ cap: "connect", sys: "connect", addr: "10.0.0.1:443" }, "allow/net/connect+10.0.0.1!443");
   assert.match(net, /on "10\.0\.0\.1:443"/);
+
+  // A rule whose record-derived target smuggles a control character (the
+  // mapper only refuses \n and \r) survives only JSON-escaped.
+  const escaped = describeDenial({ cap: "read", sys: "openat", path: "/etc/hosts" }, `allow/lpath,npath,rpath,readdir+/x\x1b[31m`);
+  assert.doesNotMatch(escaped, /\x1b/, "an ANSI escape cannot reach the dialog raw");
 });
 
 test("a record whose target smuggles a line break is dropped toward deny, never displayed (P0 untrusted content)", async () => {

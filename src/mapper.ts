@@ -9,7 +9,7 @@
  * path the engine has already named and never a guess.
  */
 
-import { EXEC_CATS, READ_CATS, WRITE_CATS, netRule, normalizePath } from "./compiler.ts";
+import { EXEC_CATS, READ_CATS, WRITE_CATS, netTarget, normalizePath } from "./compiler.ts";
 import type { AnyRecord } from "./records.ts";
 
 export interface Grant {
@@ -66,6 +66,31 @@ export const DENIALS: ReadonlySet<string> = new Set([
 const LINEBREAK = /[\n\r]/;
 
 /**
+ * The liftable net rule from an engine tip, or null. The tip of a net access
+ * denial is `configure `allow/net/<op>[,<op2>]+<target>'` with the DENIED
+ * operation spelled in it (syd 3.59.0, src/kernel/net/mod.rs
+ * sandbox_addr_inet: e.g. `configure `allow/net/bind+tcp!127.0.0.1!80'`).
+ * The rule must come from the tip when present, not be rebuilt by guessing
+ * the operation from the target. The tip's target is workload-chosen, so a
+ * line break in the extracted rule is refused like any other record target
+ * (P0, untrusted record content); unknown operations are refused too — null
+ * keeps the denial, it never widens it.
+ */
+function netRuleFromTip(tip: string | undefined): string | null | undefined {
+  if (tip === undefined) return undefined;
+  // [\s\S] so a forged line break inside the target is CAPTURED and then
+  // refused by the LINEBREAK check, instead of slipping the regex and
+  // falling back to a guessed rule.
+  const m = /^configure `(allow\/net\/([a-z]+(?:,[a-z]+)*)\+[\s\S]+)'$/.exec(tip);
+  const rule = m?.[1];
+  const ops = m?.[2];
+  if (rule === undefined || ops === undefined) return undefined;
+  if (LINEBREAK.test(rule)) return null;
+  if (ops.split(",").some((op) => op !== "bind" && op !== "connect")) return null;
+  return rule;
+}
+
+/**
  * Returns the narrowest grant that would have let the record through, or null
  * when the record is not a denial, carries a cap this build does not recognise,
  * or names no target. Null means the violation stays denied — it is the safe
@@ -81,8 +106,19 @@ export function recordToGrant(record: AnyRecord, root: string): Grant | null {
   if (record.kind === "net") {
     const target = record.addr ?? record.unix;
     if (!target || LINEBREAK.test(target)) return null;
-    const rule = record.addr ? netRule(record.addr) : `allow/net/connect+${target}`;
-    return { tier: "once", rule };
+    // Operation-faithful (external deep review, 2026-12-02): syd 3.59.0
+    // logs a net access denial with the DENIED operation in both fields —
+    // `cap` is "net/bind" / "net/connect" (src/sandbox.rs, Capability
+    // Display) and the tip is `configure `allow/net/bind+tcp!1.2.3.4!80'`
+    // (src/kernel/net/mod.rs, sandbox_addr_inet). Building the rule from
+    // the target alone offered a CONNECT grant for a BIND denial: dead on
+    // arrival, persisted on a project/global pick, and the rerun guard
+    // would then suppress every future prompt for it.
+    const tipRule = netRuleFromTip(record.tip);
+    if (tipRule === null) return null; // the tip names an operation this build does not know, or is forged: stay denied, never guess
+    if (typeof tipRule === "string") return { tier: "once", rule: tipRule };
+    const op = record.cap === "net/bind" ? "bind" : "connect";
+    return { tier: "once", rule: `allow/net/${op}+${netTarget(target)}` };
   }
 
   if (record.kind === "ctl") {
