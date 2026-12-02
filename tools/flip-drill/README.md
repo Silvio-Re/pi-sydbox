@@ -32,7 +32,7 @@ bash tools/flip-drill/run-drill.sh
    pi-sydbox state dir asserted to exist, so an unsandboxed echo cannot go
    green.
 4. **Flip back — ALWAYS**: a trap performs the flip back on any exit
-   (failure, Ctrl-C, TERM). The box ends on the production extension
+   (failure, Ctrl-C, TERM). The production server ends on the production extension
    (default `npm:pi-landstrip@0.20.29`), verified with one more bash call.
 
 ## Safety properties
@@ -63,9 +63,9 @@ the session cwd must exist after the round.
 ## Validation provenance
 
 Agent surfaces cannot run the real syd engine (seccomp `EOPNOTSUPP`) and
-must never touch the production box. The drill mechanics were validated
+must never touch the production server. The drill mechanics were validated
 in the sandbox against a stub engine, a synthetic machine lock and a
 stand-in competitor extension under a fake HOME: the full loop (baseline
 verify, flip to, verify, flip back, verify) comes out green and the final
 state is the competitor; a both-extensions baseline aborts before any
-change. The real drill runs on the box, by the maintainer, on request.
+change. The real drill runs on the production server, by the maintainer, on request.

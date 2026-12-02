@@ -5,8 +5,8 @@
  * scripted). Unlike tools/machine-pin-smoke (hermetic HOME, extension
  * forced via -e), this driver runs pi with the CALLER'S real environment
  * and NO -e extension: whatever pi's settings.json has installed is what
- * loads. That is the whole point — the drill verifies the state the box
- * is actually in, not a hermetic reconstruction.
+ * loads. That is the whole point — the drill verifies the state the
+ * production server is actually in, not a hermetic reconstruction.
  *
  * An in-process fake openai-completions server scripts one round: model
  * request 1 answers with a bash tool call `echo <marker>`, request 2 with
