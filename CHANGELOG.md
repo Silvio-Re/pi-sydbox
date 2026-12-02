@@ -2,6 +2,23 @@
 
 ## [Unreleased]
 
+- docs/postmortem-2026-12-02.md: the incident record committed — timeline,
+  both root causes (stale aliased pin; `pi install` adding settings
+  entries and nesting engines), the durable lessons, and the mitigation
+  items with their status (6, 7, 9 done in PR #16; item 8, the scripted
+  flip drill ending on landstrip, open as a proposal). ROADMAP: the
+  gate-session phase list now names the machine-pin smoke and the
+  pi-settings check; the machine-work standing rules (the box is
+  production, drills end on landstrip, the verification step is not
+  optional) are recorded with the M4 order and ledger row.
+- Correction to the 2026-12-02 hardening entry above: the machine-pin
+  smoke's decisive assertion is on the continuation request's
+  tool-RESULT message, not its raw body — the raw body replays the
+  assistant's tool_call arguments, which contain the marker, and would
+  pass even when the call was blocked. Found during the harness
+  validation; the harness and its README landed correct in PR #16; this
+  fixes the changelog wording.
+
 - 2026-12-02 post-incident hardening (items 6, 7, 9 of the post-mortem).
   On 2026-12-02 the production box broke twice during the M4 flip drill:
   a stale aliased machine pin refused every bash call ("engine binary

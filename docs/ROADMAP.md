@@ -220,6 +220,25 @@ real artifact, installer functionally verified including a tamper negative
 test (exit 1, nothing written). No engine execution claimed or performed
 (agent surfaces cannot host the engine — environment.md, Limits).
 
+### Post-incident hardening (postmortem items 6, 7, 9): DONE (PR #16, squash-merged as f96e13f, 2026-12-02)
+
+Not a roadmap order: the response to the two 2026-12-02 production
+incidents (docs/postmortem-2026-12-02.md). Item 6: the extension refuses
+bash, naming the competing entry and the settings file, when a
+landstrip-pattern extension is active alongside it (no false positives:
+absent/unreadable/unparseable settings never block). Item 7: the
+machine-pin smoke — the real pi binary, the real extension, the real
+machine lock, the engine sandboxing one `echo` — as a gate-session
+phase, asserting on the continuation's tool-result message (the raw
+body would pass even when blocked). Item 9: gate-session hashes pi's
+settings.json at preflight and re-hashes before pack; drift during a
+session is a red, named phase. Harness mechanics validated with a stub
+engine + synthetic locks (aliased-pin green, wrong-pin red, landstrip
+coexistence red); the real-engine run happens at the next machine gate
+session. Checks on the PR: tsc clean, 137 pass / 0 fail / 2 by-design
+skips, shellcheck clean. Item 8 (scripted flip drill ending on
+landstrip) stays open as a proposal.
+
 ## Open orders
 
 ### P4/ M4-M7 — soak and decommission (machine; after P0 and P3)
@@ -247,12 +266,24 @@ the maintainer-engine backup, `make setup` (elapsed time recorded as the
 onboarding metric, method "scripted drill"), `npm ci`, the headless RPC
 probe, corpus + gate with the installed distro engine (label
 `p3-gate-distro`), the M2 canonical smoke + corpus + gate with the
-backed-up maintainer binary (label `m6-canonical`), the machine-lock diff
-and the AppArmor/sysctl snapshot, then packs an evidence tarball. After
-the reboot, `bash tools/gate-session.sh --phase-4b` verifies the sysctl
-and reruns corpus + gate. The human tail stays human: phase 4a/4b sudo +
+backed-up maintainer binary (label `m6-canonical`), the machine-lock diff,
+the machine-pin smoke and the pi-settings end-state check
+(postmortem items 7 and 9, docs/postmortem-2026-12-02.md), and the
+AppArmor/sysctl snapshot, then packs an evidence tarball. After the
+reboot, `bash tools/gate-session.sh --phase-4b` verifies the sysctl and
+reruns corpus + gate. The human tail stays human: phase 4a/4b sudo +
 reboot (design.md phase 4, `runbook-rollback.md`), the M4 flip drill
 sessions, and the 1-day M5 soak.
+
+Standing rules for the machine work (from the 2026-12-02 post-mortem,
+docs/postmortem-2026-12-02.md): the box is production, not a test rig —
+nothing runs on it without the maintainer's go-ahead; while landstrip is
+the production driver every flip drill ENDS on landstrip; pi-sydbox
+never stays active outside a deliberate test window; and a flip drill's
+verification step (a pi session with a bash command on each side) is not
+optional — skipping it is how a defect reached production on 2026-12-02.
+Scripting that step so it cannot be skipped is the open postmortem item 8
+(a proposal, not yet an order).
 
 #### M2 — canonical kernel-band witness: FOLDED into M6
 
@@ -311,7 +342,7 @@ reorder rows.
 | M2 kernel-band witness | machine | P0 | folded (into M6) | tasks listed in its order text |
 | M3 pi-web auto-deny confirm | machine | P0.1 | folded (into M5) | tasks listed in its order text |
 | P6 distro engine path | vm | P3 (Stage A) | done (PR #6 squash-merged as 509f7ac; supervisor verification in the merge commit) | `syd.lock` (`distroBuild`), `tools/setup/install-distro.sh`, `tools/setup/setup.sh` (`--build-from-source`), `src/setup.ts` + `test/setup.test.ts` |
-| M4 flip drills | machine | P3 | first drill done 2026-12-02 (flip to `npm:pi-landstrip@0.20.29` and back to the local checkout, both installs green, a pi session with a bash command verified on each side); second drill rides the soak | |
+| M4 flip drills | machine | P3 | first drill done 2026-12-02 (flip to `npm:pi-landstrip@0.20.29` and back to the local checkout, both installs green, a pi session with a bash command verified on each side); second drill rides the soak; standing rule: drills end on landstrip (docs/postmortem-2026-12-02.md) | |
 | M5 soak | machine | M4, P0.1 | todo | |
 | M6 AppArmor + reboot + rollback | machine | M4 | done (docs/evidence/gate-session-20261130/): maintainer-engine backup, reboot drill, phase-4b green at the stock sysctl, then the documented rollback to the production setting executed and verified while landstrip remains in production (maintainer decision 2026-12-01); the `landstrip-userns` conffile removal and the sysctl cleanup move to M7 with the decommission | |
 | M7 decommission landstrip | machine | M5, M6 | todo | |
