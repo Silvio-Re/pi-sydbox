@@ -77,7 +77,7 @@ fi
 if [ ! -f "$pkg" ]; then
   # Resumable on purpose: the package is ~9.6 MB and a fresh machine may sit
   # behind a slow link (the original hard 120 s cap died at 3.9 MB on the gate
-  # box, 2026-11-30, with the partial in a mktemp dir that was then deleted).
+  # server, 2026-11-30, with the partial in a mktemp dir that was then deleted).
   # The partial lives in the cache, so a failed attempt is continued, not
   # restarted; a stall (<1 KiB/s for 90 s) aborts the attempt instead of
   # hanging, and --max-time is a generous ceiling, not the effective limit.

@@ -2,8 +2,12 @@
 
 Status: items 6, 7, 8 and 9 of the mitigation plan are landed (items 6/7/9
 in PR #16, squash-merged as f96e13f; item 8 in PR #18). Nothing in the
-mitigation ran on the production box: the box is production, not a test
-rig, and repo-side work stops at the working tree and the API surface.
+mitigation ran on the production server: the server is production, not a
+test rig, and repo-side work stops at the working tree and the API surface.
+Terminology (maintainer decision, 2026-12-02): it is always called the
+production server, never "the box" — the casual name invites casual
+treatment, and the unscheduled drill it invited is what interrupted the
+service.
 
 The response tracked its work under item numbers. Items 1-5 (the immediate
 same-day response: the emergency gate fix, the revert to landstrip, the
@@ -16,7 +20,7 @@ items 6-9 are the durable hardening and are tracked in the mitigation list.
   gate PASS on both labels, phase-4b green at the stock sysctl; evidence:
   `docs/evidence/gate-session-20261130/`). This is the fact that matters
   below: green, and yet two production failures followed two days later.
-- 2026-12-02, first M4 flip drill: `pi install .` from the box's checkout,
+- 2026-12-02, first M4 flip drill: `pi install .` from the production server's checkout,
   then production pi use. Incident 1: every bash call refused
   (`pi-sydbox: engine binary hash mismatch`).
 - 2026-12-02: emergency fix, PR #15 (squash-merged as 7c3baee): the gate

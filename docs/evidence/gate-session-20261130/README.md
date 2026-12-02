@@ -17,7 +17,7 @@ on this machine, on the real syd 3.59.0.
 | 2026-11-30 20:15 phase 4b (first) | corpus+gate green; sysctl red: `apparmor_restrict_unprivileged_userns` still 0, the persistent landstrip-era relaxation `/etc/sysctl.d/99-userns-landstrip.conf` had survived the reboot |
 | 2026-12-02 15:04 phase 4b (final) | green, failures=0, sysctl back to 1 (`phase-4b-check.txt`) |
 
-After the green 4b, the maintainer returned the box to the documented
+After the green 4b, the maintainer returned the production server to the documented
 rollback setting (sysctl 0 restored, the archived conffile moved back),
 because landstrip remains in production until the successor ships
 (docs/runbook-rollback.md, "After phase 4b"). Both regimes were therefore
@@ -33,7 +33,7 @@ the decommission.
 | the M2 canonical witness: corpus + gate green with the maintainer binary on kernel 6.8, plus its pedigree smoke | `logs/corpus-m6-canonical.log`, `logs/smoke-maintainer.log` |
 | the P6 distro-binary witness: install, corpus + gate green, machine lock regenerated and verified against the installed lock on the six pinned fields | `logs/setup.log`, `logs/lock-diff.log`, `logs/lock-verify.log`, `machine-lock-check.json`, `syd.lock.capture` |
 | the P0 auto-deny metric on the machine, uncontaminated: one select, timeout field 120000, measured 120098 ms, both checks true (the probe's hermetic HOME; the operator's `~/.pi` cannot leak into the measurement) | `logs/rpc-probe.log`, `rpc-work/` (every RPC record incl. `rpc-records.jsonl`; `home/` is the fresh probe HOME, its `auth.json` is the empty `{}` the fake provider wrote) |
-| the onboarding metric: `make setup` in 33 s on this box, method scripted drill, excludes clone | `metrics.txt` |
+| the onboarding metric: `make setup` in 33 s on this production server, method scripted drill, excludes clone | `metrics.txt` |
 | phase 4b at the stock sysctl: `apparmor_restrict_unprivileged_userns` = 1 after reboot, corpus + gate green | `phase-4b-check.txt`, `logs/corpus-m6-4b.log`, `logs/gate-m6-4b.log` |
 | the pre-drill machine state the 4a drill acted on | `apparmor-engine-state.txt` (sysctl 0, `/etc/apparmor.d/landstrip-userns` present, installed engine hashes), `logs/smoke-maintainer.log` |
 | preflight and staging provenance | `preflight.txt`, `staging.txt`, `logs/source-pull.log`, `logs/stage-clone.log`, `verdicts.txt` |

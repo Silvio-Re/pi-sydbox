@@ -226,7 +226,7 @@ test("M3: an engine outside the machine pin is refused, and a recorded engine is
   // the SAME path with DIFFERENT hashes (the P6 distro state: the source build
   // once occupied the path, the launcher wrapper occupies it now, engine.path
   // pins the wrapper). The gate must validate against every pin for the path,
-  // not the first one; first-pin-wins blocked the maintainer's production box
+  // not the first one; first-pin-wins blocked the maintainer's production server
   // (2026-12-02) because the stale sourceBuild hash never matches the wrapper.
   await wiring(async (dir, handlers) => {
     const engine = join(dir, "syd"); // the engine wiring resolved
@@ -360,7 +360,7 @@ async function wiring(
   process.env.PI_SYDBOX_LOCK = join(dir, "absent-syd.lock");
   // Same isolation for the coexistence guard: the host's real
   // ~/.pi/agent/settings.json may list landstrip (it does on the production
-  // box), which must not leak into every test.
+  // server), which must not leak into every test.
   process.env.PI_CODING_AGENT_DIR = join(dir, "absent-agent-dir");
   try {
     const { pi, handlers, commands } = fakePi();

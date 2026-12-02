@@ -184,7 +184,7 @@ the gate on an unsandboxed machine; the second-band (>= 7.2) evidence and
 the P1 engine pass still land with that run.
 
 EXECUTED 2026-11-30/12-02: the machine session 20261130-184531 ran the
-full scripted gate on the author's 6.8 box — corpus 15/15 and gate PASS on
+full scripted gate on the author's 6.8 production server — corpus 15/15 and gate PASS on
 both labels (distro pair and maintainer build), phase-4b green at the
 stock sysctl; the P1 engine pass and the M2 witness landed with it
 (docs/evidence/gate-session-20261130/). The >= 7.2 kernel band stays
@@ -242,7 +242,7 @@ bash-smoke, settings surgery) with the full loop validated in-sandbox
 against a stub engine, a synthetic aliased-pin lock and a stand-in
 competitor under a fake HOME — green drill, red-on-broken-pin drill
 still restoring the competitor, both-extensions baseline aborting with
-settings untouched. The real drill runs on the box, by the maintainer.
+settings untouched. The real drill runs on the production server, by the maintainer.
 
 ## Open orders
 
@@ -281,8 +281,12 @@ reboot (design.md phase 4, `runbook-rollback.md`), the M4 flip drill
 sessions, and the 1-day M5 soak.
 
 Standing rules for the machine work (from the 2026-12-02 post-mortem,
-docs/postmortem-2026-12-02.md): the box is production, not a test rig —
-nothing runs on it without the maintainer's go-ahead; while landstrip is
+docs/postmortem-2026-12-02.md): the server is production, not a test rig —
+nothing runs on it without the maintainer's go-ahead; terminology
+(maintainer decision 2026-12-02): the machine is always called the
+production server, never "the box" — the casual name invites casual
+treatment, and the unscheduled test it invited interrupted the service;
+while landstrip is
 the production driver every flip drill ENDS on landstrip; pi-sydbox
 never stays active outside a deliberate test window; and a flip drill's
 verification step (a pi session with a bash command on each side) is not

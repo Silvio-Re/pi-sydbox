@@ -582,7 +582,7 @@ export default function activate(pi: PiApi): void {
    * once occupied that path, install-distro replaced it with the launcher
    * wrapper, and the machine lock pins the wrapper under engine.path while
    * sourceBuild keeps its historical claim. First-pin-wins picked the stale
-   * sourceBuild hash and blocked every bash call on the maintainer's box
+   * sourceBuild hash and blocked every bash call on the maintainer's production server
    * (2026-12-02, production incident). The stance is unchanged: the binary
    * must hash to one of the pins this machine recorded for its path, and
    * matching none of them is still a refusal.

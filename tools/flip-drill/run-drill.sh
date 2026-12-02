@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # run-drill.sh — the scripted M4 flip drill (2026-12-02 post-mortem, item 8).
 #
-# The manual drill of 2026-12-02 broke the production box twice: `pi install`
+# The manual drill of 2026-12-02 broke the production server twice: `pi install`
 # ADDS settings entries (never replaces them), so both sandbox extensions
 # loaded at once and the engines nested (EBUSY); and its verification step —
 # a pi session with a bash command on each side — was skipped, letting a
@@ -20,7 +20,7 @@
 #     asserts the state dir was created, so an unsandboxed echo cannot go
 #     green;
 #   - the drill ENDS ON LANDSTRIP, guaranteed: a trap performs the flip
-#     back if anything — failure, Ctrl-C, TERM — leaves the box on
+#     back if anything — failure, Ctrl-C, TERM — leaves the server on
 #     pi-sydbox.
 #
 # THIS SCRIPT RUNS ON THE BOX AND EDITS THE PRODUCTION pi SETTINGS. Nothing
@@ -40,7 +40,7 @@
 #   --work DIR            evidence dir (default: flip-drill-<ts> next to
 #                          the checkout)
 #
-# Exit: 0 every phase green and the box ends on the competitor (landstrip);
+# Exit: 0 every phase green and the server ends on the competitor (landstrip);
 # 1 any phase red (the flip back still runs); 2 usage/environment.
 set -uo pipefail
 
@@ -195,7 +195,7 @@ fi
 record baseline 0
 
 # --- 2. flip to pi-sydbox: scrub the competitor, install self, verify ---------
-# From the moment the competitor's entries are removed, the box is NOT in
+# From the moment the competitor's entries are removed, the server is NOT in
 # its production state: any exit from here on must restore the competitor,
 # so the state flips BEFORE `pi install .` (its failure still restores).
 if ! scrub "$competitor_pattern" >"$work/logs/flip-to-scrub.log" 2>&1; then
@@ -240,5 +240,5 @@ if [ "$failures" -ne 0 ]; then
   printf 'drill: %s phase(s) red — evidence in %s\n' "$failures" "$work" >&2
   exit 1
 fi
-printf 'drill: all phases green — the box ends on %s\n' "$competitor_spec"
+printf 'drill: all phases green — the server ends on %s\n' "$competitor_spec"
 exit 0

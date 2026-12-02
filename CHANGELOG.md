@@ -2,6 +2,19 @@
 
 ## [Unreleased]
 
+- Terminology purge (maintainer decision, 2026-12-02): the machine is
+  now always called the production server, never "the box". The
+  casual name is not neutral: it frames a production host as an
+  interchangeable test resource, and that framing is what led to an
+  unscheduled drill and a service interruption. Every occurrence
+  across docs, code comments, tools and tests has been rewritten
+  (24 replacements in 10 files: ROADMAP, post-mortem, gate-session
+  evidence README, CHANGELOG history, flip-drill script/README/smoke,
+  install-distro comment, src/index.ts comment, two test comments).
+  The rule itself is recorded in the post-mortem header and the
+  ROADMAP standing rules so it governs future work: no surface, agent
+  or human, reintroduces the term.
+
 - Deep-review finding 5 landed as a maintainer decision (2026-12-02):
   the syd.log no-rotation stance is ACCEPTED for the soak — the log has
   no rotation by design and every tool_result re-reads the whole file,
@@ -93,7 +106,7 @@
     dump) mirroring the extension's entry traversal; unparseable
     settings abort the drill before any change.
   - Validation (honestly scoped): agent surfaces cannot run the real
-    engine and never touch the box; the mechanics were validated in the
+    engine and never touch the production server; the mechanics were validated in the
     sandbox against a stub engine, a synthetic aliased-pin lock and a
     stand-in competitor extension under a fake HOME with production-style
     engine/lock/state paths: full drill green; wrong-pin drill red with
@@ -107,7 +120,7 @@
   items with their status (6, 7, 9 done in PR #16; item 8, the scripted
   flip drill ending on landstrip, open as a proposal). ROADMAP: the
   gate-session phase list now names the machine-pin smoke and the
-  pi-settings check; the machine-work standing rules (the box is
+  pi-settings check; the machine-work standing rules (the server is
   production, drills end on landstrip, the verification step is not
   optional) are recorded with the M4 order and ledger row.
 - Correction to the 2026-12-02 hardening entry above: the machine-pin
@@ -119,7 +132,7 @@
   fixes the changelog wording.
 
 - 2026-12-02 post-incident hardening (items 6, 7, 9 of the post-mortem).
-  On 2026-12-02 the production box broke twice during the M4 flip drill:
+  On 2026-12-02 the production server broke twice during the M4 flip drill:
   a stale aliased machine pin refused every bash call ("engine binary
   hash mismatch"), and `pi install` — which ADDS settings entries instead
   of replacing them — left pi-sydbox and landstrip loaded together, so
@@ -144,7 +157,7 @@
 
 - Machine gate session executed and evidenced
   (docs/evidence/gate-session-20261130/, run 2026-11-30/12-02 on the
-  maintainer's 6.8 box at b0e6faa): corpus 15/15 and gate PASS on both
+  maintainer's 6.8 production server at b0e6faa): corpus 15/15 and gate PASS on both
   labels (distro pair wrapper c7f7943/binary 700585cd, maintainer build
   db994415), phase-4b green at the stock sysctl after the reboot, then the
   documented rollback to the production setting executed and verified
