@@ -41,8 +41,13 @@ Policied-surface decisions, made deliberately (external review 2):
   files, so the widening is bounded by what the agent itself wrote.
 - The deny-sink log (`syd.log` in the state dir) has no rotation: it is
   re-read from the session offset on every tool_result and grows without
-  bound. Acceptable for a per-project session log while sessions are
-  short; revisit before any long-lived always-on deployment.
+  bound. Accepted for the soak (maintainer decision, deep-review finding
+  5, 2026-12-02): once per session, when the decoded log crosses
+  `LOG_SIZE_WARN_CHARS` (16 MiB), the extension writes a warning to the
+  host's stderr and sends the same line to the dialog layer, naming the
+  escape hatch — truncating the file at session start is tolerated by the
+  session offset. Rotation itself stays a maintainer decision; revisit
+  before any long-lived always-on deployment.
 - `AUTO_DENY_MS = 120_000` is MEASURED (P0, 2026-11-25): pi-coding-agent 1.6.0
   honors the dialog `timeout` option; an unanswered deny prompt auto-resolves
   120 070 ms after the request in a headless RPC probe

@@ -2,6 +2,20 @@
 
 ## [Unreleased]
 
+- Deep-review finding 5 landed as a maintainer decision (2026-12-02):
+  the syd.log no-rotation stance is ACCEPTED for the soak — the log has
+  no rotation by design and every tool_result re-reads the whole file,
+  which stays true — but growth is now visible instead of silent. When
+  the decoded log crosses LOG_SIZE_WARN_CHARS (16 MiB, the same
+  UTF-16 accounting as the session offset), the extension writes the
+  warning once per session to the host's stderr and sends the same line
+  to the dialog layer; the message names the escape hatch (truncating
+  the file at session start is tolerated by the session offset) and
+  leaves rotation as a maintainer decision. docs/design.md records the
+  accepted decision. Two tests: the pure threshold/wording check, and
+  an end-to-end tool_result run asserting both surfaces fire exactly
+  once (latched, not per tool_result).
+
 - Deep-review hardening (external review of main, 2026-12-02; findings
   1-4 of 6; findings 5-6 are declared out of scope below):
   - Citation sweep (finding 1): README claimed 135 unit tests and

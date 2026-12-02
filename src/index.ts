@@ -352,6 +352,28 @@ export function initialLogOffset(logPath: string): number {
   }
 }
 
+/**
+ * Size, in decoded UTF-16 units (the same accounting as the session offset),
+ * above which the deny-sink log warns once per session. The log has no
+ * rotation by design (docs/design.md) and every tool_result re-reads the
+ * whole file, so growth is a per-call cost the maintainer accepted for the
+ * soak (deep-review finding 5, 2026-12-02). The warning is visibility, not a
+ * limit: it names the escape hatch — truncating the file at session start is
+ * tolerated by the session offset, so rotation remains a maintainer decision.
+ */
+export const LOG_SIZE_WARN_CHARS = 16 * 1024 * 1024;
+
+/**
+ * The one-time log-growth warning, or null while the log is under
+ * LOG_SIZE_WARN_CHARS. Pure so the threshold and the wording stay testable
+ * without a 16 MiB fixture.
+ */
+export function logGrowthWarning(length: number): string | null {
+  if (length <= LOG_SIZE_WARN_CHARS) return null;
+  const mib = Math.round(length / (1024 * 1024));
+  return `pi-sydbox: syd.log has grown to ${mib} MiB. The deny-sink log has no rotation by design (docs/design.md) and every tool_result re-reads the whole file. Truncating it at session start is safe — the session offset tolerates it; rotation is a maintainer decision.`;
+}
+
 export interface StateLayout {
   /** Root of all pi-sydbox state, outside every writable workspace. */
   stateRoot: string;
@@ -396,6 +418,8 @@ interface SessionState {
   logOffset: number;
   /** Engine gate runs once per session state, not per call. */
   engineGated: boolean;
+  /** Log-growth warning latched for this session (deep-review finding 5). */
+  logWarned: boolean;
 }
 
 /** Adapts pi's ctx.ui onto the dialog port; pi's select already resolves to a label. */
@@ -537,6 +561,7 @@ export default function activate(pi: PiApi): void {
       logPath: layout.logPath,
       logOffset: initialLogOffset(layout.logPath),
       engineGated: false,
+      logWarned: false,
     };
     rebuildProfile(state);
     return state;
@@ -721,6 +746,21 @@ export default function activate(pi: PiApi): void {
       : undefined;
     const root = (ctx as { cwd?: string }).cwd ?? process.cwd();
     const ui = uiPort(ctx);
+
+    // Deep-review finding 5 (2026-12-02): no rotation is accepted for the
+    // soak, but the growth must be VISIBLE. Once per session, when the decoded
+    // log crosses LOG_SIZE_WARN_CHARS: a line on the host's stderr (the pi
+    // process console, where the per-call re-read cost materialises) and the
+    // same line in the dialog layer. Latched per session, never per
+    // tool_result — the point is awareness, not spam.
+    if (!state.logWarned) {
+      const growth = logGrowthWarning(text.length);
+      if (growth !== null) {
+        state.logWarned = true;
+        process.stderr.write(`${growth}\n`);
+        ui.notify?.(growth);
+      }
+    }
 
     // D3: drift is counted where it happens and reported once per batch —
     // an engine notice or a record shape this build cannot parse is a fact
