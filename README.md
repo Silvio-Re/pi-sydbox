@@ -17,7 +17,7 @@ syd profile (path ACL with deny-first ordering, fstype allowlist for mounts the
 engine's fs guard does not know), places it on private storage (relocating off
 mode-inert filesystems), wraps the pi `bash` tool in the engine, parses the
 violation log, and turns each denial into an approval dialog with a stored
-grant. 141 unit tests (139 pass, 2 by-design launcher skips); the deny corpus
+grant. 143 unit tests (141 pass, 2 by-design launcher skips); the deny corpus
 (d01-d14, p01 — 15 cases) and the expectations gate ran green on the
 maintainer's 6.8 machine with both the distro and the maintainer-built engine
 ([docs/evidence/gate-session-20261130/](docs/evidence/gate-session-20261130/)).

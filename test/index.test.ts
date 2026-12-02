@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import activate, { describeDenial, initialLogOffset, LockedEngineError, newDenials, RECORD_FRAMING, resolveEngine, SANDBOX_PROMPT_GUIDELINES, shellQuote, wrapCommand, stateLayout } from "../src/index.ts";
+import activate, { describeDenial, initialLogOffset, LOG_SIZE_WARN_CHARS, LockedEngineError, logGrowthWarning, newDenials, RECORD_FRAMING, resolveEngine, SANDBOX_PROMPT_GUIDELINES, shellQuote, wrapCommand, stateLayout } from "../src/index.ts";
 import { CHOICE_LABELS, PROMPT_BUDGET } from "../src/dialog.ts";
 import { readGrants } from "../src/store.ts";
 
@@ -753,6 +753,52 @@ test("a stored dual-spelling grant suppresses the re-prompt (rerun guard; extern
     appendFileSync(layout.logPath, `${again}\n`);
     await handlers.get("tool_result")?.({}, ctx);
     assert.equal(ui.selectCalls.length, 1, "a denial already covered by a stored dual-spelling grant does not re-prompt");
+  });
+});
+
+test("logGrowthWarning fires only past the threshold (deep-review finding 5, 2026-12-02)", () => {
+  // At and below the threshold: null, the log is business as usual.
+  assert.equal(logGrowthWarning(0), null);
+  assert.equal(logGrowthWarning(LOG_SIZE_WARN_CHARS), null);
+  // One char past it: the warning, naming the size, the no-rotation stance
+  // and the session-start truncation escape hatch.
+  const msg = logGrowthWarning(LOG_SIZE_WARN_CHARS + 1);
+  assert.match(msg!, /syd\.log has grown to 16 MiB/);
+  assert.match(msg!, /no rotation by design/);
+  assert.match(msg!, /session start/);
+});
+
+test("an oversized log warns once on stderr and in the dialog, never per tool_result (finding 5)", async () => {
+  await wiring(async (dir, handlers) => {
+    const ui = new UiProbe("Allow for this project");
+    const ctx = { cwd: dir, ui: { select: ui.select, notify: ui.notify } };
+    await handlers.get("tool_call")?.({ toolName: "bash", input: { command: "echo hi" } }, ctx);
+
+    const layout = stateLayout(dir);
+    mkdirSync(dirname(layout.logPath), { recursive: true });
+    // One giant UNTERMINATED line: newDenials consumes nothing (no records,
+    // no skips), so the run isolates the growth warning from the drift and
+    // prompt paths.
+    writeFileSync(layout.logPath, "x".repeat(LOG_SIZE_WARN_CHARS + 1));
+
+    const writes: string[] = [];
+    const real = process.stderr.write;
+    process.stderr.write = ((chunk: unknown) => {
+      writes.push(String(chunk));
+      return true;
+    }) as typeof process.stderr.write;
+    try {
+      await handlers.get("tool_result")?.({}, ctx);
+      await handlers.get("tool_result")?.({}, ctx);
+    } finally {
+      process.stderr.write = real;
+    }
+
+    assert.equal(ui.selectCalls.length, 0, "no records consumed, nothing prompts");
+    const notes = ui.notes.filter((n) => n.includes("syd.log has grown"));
+    assert.equal(notes.length, 1, "the dialog layer is notified exactly once");
+    const errs = writes.filter((w) => w.includes("syd.log has grown"));
+    assert.equal(errs.length, 1, "stderr carries the warning exactly once, not per tool_result");
   });
 });
 
