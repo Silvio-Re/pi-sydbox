@@ -319,7 +319,11 @@ function showUntrusted(value: string): string {
 /** Prompt text: what was denied, and the exact rule the engine suggests. */
 export function describeDenial(record: { cap: string; sys: string; path?: string; addr?: string }, rule: string): string {
   const target = record.path ?? record.addr ?? "(unknown target)";
-  return `${RECORD_FRAMING}\nsyd denied ${showUntrusted(record.cap)} on ${showUntrusted(target)} (${showUntrusted(record.sys)}).\nGrant: ${rule}`;
+  // The rule too is quoted and truncated (external deep review, 2026-12-02):
+  // the mapper validates line breaks but not other control characters, so a
+  // crafted target could otherwise reach the dialog with ANSI escapes or
+  // arbitrary length. JSON quoting escapes every control character.
+  return `${RECORD_FRAMING}\nsyd denied ${showUntrusted(record.cap)} on ${showUntrusted(target)} (${showUntrusted(record.sys)}).\nGrant: ${showUntrusted(rule)}`;
 }
 
 /**
@@ -660,6 +664,19 @@ export default function activate(pi: PiApi): void {
     }
   });
 
+  /**
+   * Lines of a grant rule, trimmed, empty lines dropped. The rerun guard's
+   * identity is per LINE, not per rule string: the store is single-line by
+   * design (applyGrant splits the mapper's dual-spelling rule — bare rule +
+   * subtree rule, one string with a line break — into one stored grant per
+   * line), while a denial that recurs despite the grant produces the JOINED
+   * two-line rule again, so comparing whole strings never matched a stored
+   * project/global dual-spelling grant and the denial re-prompted forever
+   * (external deep review, 2026-12-02). A recurring rule is covered iff
+   * every one of its lines is already granted.
+   */
+  const ruleLines = (rule: string): string[] => rule.split("\n").map((line) => line.trim()).filter((line) => line.length > 0);
+
   const applyGrant = (st: SessionState, tier: Tier, rule: string): void => {
     // `once` feeds exactly the next spawn (cleared after its launch, in the
     // call sites) — it must not outlive its label. The old code put both
@@ -729,7 +746,10 @@ export default function activate(pi: PiApi): void {
     let prompted = 0;
     let dropped = 0;
     let grantedAny = false;
-    const seenRules = new Set<string>([...storedRules(state.layout.projectGrants, "project"), ...storedRules(state.layout.globalGrants, "global"), ...state.sessionGrants]);
+    const seenRules = new Set<string>();
+    for (const stored of [...storedRules(state.layout.projectGrants, "project"), ...storedRules(state.layout.globalGrants, "global"), ...state.sessionGrants]) {
+      for (const line of ruleLines(stored)) seenRules.add(line);
+    }
     // `once` grants from a previous spawn do not seed the dedupe: they have
     // lapsed by definition, and their rule must be able to prompt again.
 
@@ -757,9 +777,12 @@ export default function activate(pi: PiApi): void {
         continue; // do not prompt, do not seed the dedupe with a dead rule
       }
       // Already granted (or repeated in this batch): no second prompt for the
-      // same rule. This is the rerun guard.
-      if (seenRules.has(grant.rule)) continue;
-      seenRules.add(grant.rule);
+      // same rule. This is the rerun guard; the comparison is per line,
+      // because the store splits a dual-spelling grant into single lines
+      // while a re-observed denial produces the joined two-line rule again.
+      const lines = ruleLines(grant.rule);
+      if (lines.length > 0 && lines.every((line) => seenRules.has(line))) continue;
+      lines.forEach((line) => seenRules.add(line));
       if (prompted >= PROMPT_BUDGET) {
         dropped += 1;
         continue;

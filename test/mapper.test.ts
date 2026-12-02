@@ -46,6 +46,47 @@ test("network records grant the host and port the engine reported", () => {
   assert.equal(v6?.rule, "allow/net/connect+::1!443");
 });
 
+test("a bind denial's grant names bind, never connect (operation-faithful; external deep review 2026-12-02)", () => {
+  // Record shape per the pinned engine source (syd 3.59.0,
+  // src/kernel/net/mod.rs sandbox_addr_inet + src/sandbox.rs Capability
+  // Display): a bind denial carries cap "net/bind" and the tip
+  // `configure `allow/net/bind+tcp!127.0.0.1!80'` — the denied operation is
+  // in both fields. No capture exists yet (no corpus case binds), so the
+  // shapes below are synthesized from that source, not a fixture.
+  const fromTip = recordToGrant(
+    { ...base, ctx: "access", cap: "net/bind", sys: "bind", kind: "net", addr: "tcp!127.0.0.1!80", tip: "configure `allow/net/bind+tcp!127.0.0.1!80'" } as AnyRecord,
+    "/work",
+  );
+  assert.equal(fromTip?.rule, "allow/net/bind+tcp!127.0.0.1!80");
+
+  // Without a tip, the cap still names the operation.
+  const noTip = recordToGrant({ ...base, cap: "net/bind", sys: "bind", kind: "net", addr: "127.0.0.1:80" } as AnyRecord, "/work");
+  assert.equal(noTip?.rule, "allow/net/bind+127.0.0.1!80");
+
+  // A connect denial keeps its connect rule, from the tip when present.
+  const connectTip = recordToGrant(
+    { ...base, ctx: "access", cap: "net/connect", sys: "connect", kind: "net", addr: "tcp!127.0.0.1!42753", tip: "configure `allow/net/connect+tcp!127.0.0.1!42753'" } as AnyRecord,
+    "/work",
+  );
+  assert.equal(connectTip?.rule, "allow/net/connect+tcp!127.0.0.1!42753");
+
+  // A tip naming an operation this build does not know is refused, not
+  // guessed: the denial stays (null), it is never widened.
+  const foreignOp = recordToGrant(
+    { ...base, ctx: "access", cap: "net/bind", sys: "bind", kind: "net", addr: "x", tip: "configure `allow/net/link+route'" } as AnyRecord,
+    "/work",
+  );
+  assert.equal(foreignOp, null);
+
+  // A tip whose rule smuggles a line break is refused like any other
+  // record-derived target (P0): null, stays denied.
+  const forged = recordToGrant(
+    { ...base, ctx: "access", cap: "net/bind", sys: "bind", kind: "net", addr: "x", tip: "configure `allow/net/bind+x\nallow/evil/**'" } as AnyRecord,
+    "/work",
+  );
+  assert.equal(forged, null);
+});
+
 test("a dir record grants the subtree, a file record stays bare", () => {
   const dir = recordToGrant({ ...base, kind: "path", path: "/work/out", type: "dir" }, "/work");
   assert.equal(dir?.rule, "allow/lpath,npath,rpath,readdir+/work/out/***");

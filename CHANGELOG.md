@@ -2,6 +2,58 @@
 
 ## [Unreleased]
 
+- Deep-review hardening (external review of main, 2026-12-02; findings
+  1-4 of 6; findings 5-6 are declared out of scope below):
+  - Citation sweep (finding 1): README claimed 135 unit tests and
+    "3 of the planned 14" corpus probes while the executed state is 141
+    tests and all 15 corpus cases green with committed evidence
+    (docs/evidence/gate-session-20261130/); the security caveat pointed
+    at "pending (roadmap Gate P3)" although that gate executed on the
+    6.8 band on 2026-11-30. docs/support-matrix.md carried the same
+    staleness in the distro row ("execution pending the maintainer
+    drill") and the OS row ("lands at Gate P3"). The caveat's substance
+    stands: end-to-end evidence exists for the author's 6.8 machine
+    only, and the >= 7.2 band and pi-web rows remain legitimately
+    pending. Only the dead pointers were fixed.
+  - Rerun-guard dedupe for dual-spelling grants (finding 2): the
+    tool_result rerun guard seeded its seen-set from stored rules
+    verbatim, but applyGrant splits multi-line grants one rule per
+    line, and syd 3.59.0 captures carry no `type`, so a stored
+    dual-spelling grant (e.g. allow/net/connect plus allow/net/bind
+    for one dialog) never matched its own split rules — a denial that
+    recurred despite the grant re-prompted forever instead of being
+    suppressed. seenRules is now compared per line: a denial counts as
+    already-granted only if every line of its rule is in the stored
+    set. Regression test included.
+  - Operation-faithful net rules (finding 3): the mapper mapped every
+    net record to allow/net/connect, so a bind denial would have
+    produced a dead-on-arrival connect grant, persisted it, and then
+    the rerun guard would have suppressed future prompts for it. No
+    capture of a bind denial exists, so the record shape was verified
+    in the syd 3.59.0 engine source instead: src/kernel/net/mod.rs
+    sandbox_addr_inet logs the tip "configure `allow/net/{caps}+{rule}'"
+    and src/sandbox.rs renders caps as net/bind|net/connect. netRule
+    is now derived from record.tip when a net-shaped tip is present
+    (tri-state: unknown-op or forged tip stays denied, no rule is
+    built), falling back to the cap only when the record carries no
+    tip. Tests synthesize the bind shapes from the engine source and
+    are labeled accordingly — the first real bind capture upgrades
+    them to fixture-driven.
+  - Denial prompt quotes the rule (finding 4): describeDenial
+    JSON-quotes and truncates cap, target and sys per the P0
+    untrusted-input stance, but interpolated `Grant: ${rule}` raw —
+    no newline injection was possible (LINEBREAK still rejects \n/\r),
+    yet other control characters (e.g. ANSI escapes in a terminal
+    dialog) and arbitrary length reached the prompt verbatim. The rule
+    now passes through the same showUntrusted treatment; tests assert
+    the quoted form and that a raw ESC never appears.
+  - Out of scope: finding 5 (syd.log has no rotation and every
+    tool_result re-reads the whole file; design.md documents and
+    accepts this — a decision for the maintainer before the M5 soak,
+    the session-offset mechanism already tolerates truncation at
+    session start) and finding 6 (stale remote branches, maintainer
+    one-click deletes).
+
 - tools/flip-drill/ (postmortem item 8, the scripted M4 flip drill). The
   manual drill of 2026-12-02 broke production twice; this makes both
   classes impossible to miss and runs the second drill that rides the

@@ -17,9 +17,11 @@ syd profile (path ACL with deny-first ordering, fstype allowlist for mounts the
 engine's fs guard does not know), places it on private storage (relocating off
 mode-inert filesystems), wraps the pi `bash` tool in the engine, parses the
 violation log, and turns each denial into an approval dialog with a stored
-grant. 135 unit tests; the deny corpus and the implemented end-to-end probes
-(3 of the planned 14, corpus/d) run green
-against a pinned syd 3.59.0 built from source. Known constraint: launching
+grant. 141 unit tests (139 pass, 2 by-design launcher skips); the deny corpus
+(d01-d14, p01 — 15 cases) and the expectations gate ran green on the
+maintainer's 6.8 machine with both the distro and the maintainer-built engine
+([docs/evidence/gate-session-20261130/](docs/evidence/gate-session-20261130/)).
+Known constraint: launching
 the engine inside an outer bash sandbox asks one interactive approval per run
 (the engine seals itself through a memfd write the outer sandbox denies) — see
 `docs/environment.md`.
@@ -125,9 +127,11 @@ evidence; nothing here rests on an unrecorded run:
   deny verdicts on the golden corpus
   ([expectations/landstrip.tsv](expectations/landstrip.tsv), captured in
   [docs/evidence/m1-20261125/](docs/evidence/m1-20261125/README.md)).
-- The engine-backed corpus + gate run on a machine that is not the author's
-  is **pending** (roadmap Gate P3); until it lands, the end-to-end deny+prompt
-  evidence is the author's machine only —
+- The engine-backed corpus + gate run is executed and evidenced on the
+  author's 6.8 machine only
+  ([docs/evidence/gate-session-20261130/](docs/evidence/gate-session-20261130/));
+  no other machine, kernel band or distribution has run it. The >= 7.2 band
+  remains unexecuted —
   [docs/support-matrix.md](docs/support-matrix.md) says exactly which band is
   verified and which is not.
 - Grants never widen standing denies: policy denials compile after grants,
