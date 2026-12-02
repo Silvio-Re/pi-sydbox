@@ -2,6 +2,39 @@
 
 ## [Unreleased]
 
+- tools/flip-drill/ (postmortem item 8, the scripted M4 flip drill). The
+  manual drill of 2026-12-02 broke production twice; this makes both
+  classes impossible to miss and runs the second drill that rides the
+  soak:
+  - run-drill.sh: pins the checkout (dirty git tree refused, HEAD
+    recorded), removes the competitor's settings entries before
+    installing this extension and vice versa (single-active-sandbox
+    asserted after every flip), verifies each side headless, and ENDS ON
+    LANDSTRIP, trap guaranteed — the restore state is armed before
+    `pi install .`, so even its failure restores the production
+    extension. Aborts untouched on a both-extensions baseline, a failed
+    baseline bash call, or any PI_SYDBOX_*/SYD_PATH override in the
+    environment.
+  - bash-smoke.mjs: real pi in RPC mode with NO -e extension and the
+    caller's real environment — whatever settings.json installed is what
+    loads. One `echo <marker>` call; the marker asserted on the
+    continuation's tool-RESULT message (the raw body replays the
+    assistant's tool_call arguments and would pass even when blocked),
+    approval dialogs answered permissively and recorded, and on the
+    pi-sydbox side the state dir asserted to exist so an unsandboxed
+    echo cannot go green.
+  - settings.py: deterministic settings.json surgery (scrub/require/
+    dump) mirroring the extension's entry traversal; unparseable
+    settings abort the drill before any change.
+  - Validation (honestly scoped): agent surfaces cannot run the real
+    engine and never touch the box; the mechanics were validated in the
+    sandbox against a stub engine, a synthetic aliased-pin lock and a
+    stand-in competitor extension under a fake HOME with production-style
+    engine/lock/state paths: full drill green; wrong-pin drill red with
+    the competitor still restored and verified; both-extensions baseline
+    aborts with settings byte-identical (via the drill's pre-check and,
+    independently, via the item 6 guard refusing in the baseline smoke).
+
 - docs/postmortem-2026-12-02.md: the incident record committed — timeline,
   both root causes (stale aliased pin; `pi install` adding settings
   entries and nesting engines), the durable lessons, and the mitigation

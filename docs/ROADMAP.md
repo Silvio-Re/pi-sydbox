@@ -237,7 +237,12 @@ engine + synthetic locks (aliased-pin green, wrong-pin red, landstrip
 coexistence red); the real-engine run happens at the next machine gate
 session. Checks on the PR: tsc clean, 137 pass / 0 fail / 2 by-design
 skips, shellcheck clean. Item 8 (scripted flip drill ending on
-landstrip) stays open as a proposal.
+landstrip) landed separately in PR #18: `tools/flip-drill/` (run-drill,
+bash-smoke, settings surgery) with the full loop validated in-sandbox
+against a stub engine, a synthetic aliased-pin lock and a stand-in
+competitor under a fake HOME — green drill, red-on-broken-pin drill
+still restoring the competitor, both-extensions baseline aborting with
+settings untouched. The real drill runs on the box, by the maintainer.
 
 ## Open orders
 
@@ -282,8 +287,11 @@ the production driver every flip drill ENDS on landstrip; pi-sydbox
 never stays active outside a deliberate test window; and a flip drill's
 verification step (a pi session with a bash command on each side) is not
 optional — skipping it is how a defect reached production on 2026-12-02.
-Scripting that step so it cannot be skipped is the open postmortem item 8
-(a proposal, not yet an order).
+The second drill is scripted: `bash tools/flip-drill/run-drill.sh` from
+a clean checkout (postmortem item 8, DONE): it pins HEAD, enforces the
+single-active-sandbox settings state, verifies each side headless with a
+real bash call, and is trap-guaranteed to end on the production
+extension.
 
 #### M2 — canonical kernel-band witness: FOLDED into M6
 
@@ -342,7 +350,7 @@ reorder rows.
 | M2 kernel-band witness | machine | P0 | folded (into M6) | tasks listed in its order text |
 | M3 pi-web auto-deny confirm | machine | P0.1 | folded (into M5) | tasks listed in its order text |
 | P6 distro engine path | vm | P3 (Stage A) | done (PR #6 squash-merged as 509f7ac; supervisor verification in the merge commit) | `syd.lock` (`distroBuild`), `tools/setup/install-distro.sh`, `tools/setup/setup.sh` (`--build-from-source`), `src/setup.ts` + `test/setup.test.ts` |
-| M4 flip drills | machine | P3 | first drill done 2026-12-02 (flip to `npm:pi-landstrip@0.20.29` and back to the local checkout, both installs green, a pi session with a bash command verified on each side); second drill rides the soak; standing rule: drills end on landstrip (docs/postmortem-2026-12-02.md) | |
+| M4 flip drills | machine | P3 | first drill done 2026-12-02 (flip to `npm:pi-landstrip@0.20.29` and back to the local checkout, both installs green, a pi session with a bash command verified on each side); second drill rides the soak, scripted as `tools/flip-drill/run-drill.sh` (postmortem item 8); standing rule: drills end on landstrip (docs/postmortem-2026-12-02.md) | |
 | M5 soak | machine | M4, P0.1 | todo | |
 | M6 AppArmor + reboot + rollback | machine | M4 | done (docs/evidence/gate-session-20261130/): maintainer-engine backup, reboot drill, phase-4b green at the stock sysctl, then the documented rollback to the production setting executed and verified while landstrip remains in production (maintainer decision 2026-12-01); the `landstrip-userns` conffile removal and the sysctl cleanup move to M7 with the decommission | |
 | M7 decommission landstrip | machine | M5, M6 | todo | |

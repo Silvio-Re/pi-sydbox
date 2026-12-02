@@ -1,7 +1,7 @@
 # Post-mortem: the 2026-12-02 production incidents
 
-Status: items 6, 7 and 9 of the mitigation plan are landed (PR #16,
-squash-merged as f96e13f); item 8 is an open proposal. Nothing in the
+Status: items 6, 7, 8 and 9 of the mitigation plan are landed (items 6/7/9
+in PR #16, squash-merged as f96e13f; item 8 in PR #18). Nothing in the
 mitigation ran on the production box: the box is production, not a test
 rig, and repo-side work stops at the working tree and the API surface.
 
@@ -112,10 +112,22 @@ removed, landstrip verified.
   marker, and would pass even when the call was blocked — found during
   the harness validation.) Both 2026-12-02 failures would have been red
   here before any interactive use.
-- Item 8 — scripted flip drill: OPEN proposal. Script the drill so its
-  verification step cannot be skipped: flip to pi-sydbox at a pinned
-  HEAD, verify a pi session with a bash command, flip back, verify, END
-  on landstrip. Not implemented; offered as the follow-up.
+- Item 8 — scripted flip drill: DONE (PR #18).
+  `tools/flip-drill/run-drill.sh`: pins the checkout (a dirty git tree is
+  refused, HEAD recorded — `pi install .` records a relative path, the
+  2026-12-02 evidence shows `../../pi-sydbox`), removes the competitor's
+  settings entries before installing this extension and vice versa
+  (single-active-sandbox asserted after every flip), verifies each side
+  headless with one real bash call (`tools/flip-drill/bash-smoke.mjs`:
+  settings-driven extension load, marker asserted on the tool-result
+  message, and on the pi-sydbox side the state dir asserted to exist so
+  an unsandboxed echo cannot go green), and ENDS ON LANDSTRIP, trap
+  guaranteed: the restore state is armed the moment the competitor's
+  entries are removed, before `pi install .`, so even its failure
+  restores the production extension. Aborts before touching anything if
+  both extensions are already active, if the baseline bash call fails,
+  or if any `PI_SYDBOX_*`/`SYD_PATH` override is set (the drill must
+  exercise the production engine/lock/state resolution).
 - Item 9 — pi-settings check: DONE (PR #16). gate-session hashes
   `~/.pi/agent/settings.json` at preflight (recording `absent` when no
   file) and re-hashes before pack; a change during the session is a red,
