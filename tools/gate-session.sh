@@ -21,8 +21,14 @@
 #                   (label p3-gate-distro)
 #   5. canonical  : M2 witness with the backed-up maintainer binary: smoke,
 #                   corpus + gate (label m6-canonical), machine-lock diff
-#   6. state      : AppArmor/sysctl snapshot (phase-4a input)
-#   7. pack       : evidence tarball; its path is printed — attach that file
+#   6. pin-smoke  : machine-pin smoke — the real extension + the real
+#                   machine lock through the real pi binary (2026-12-02
+#                   post-mortem item 7): red BEFORE interactive use
+#   7. pi-settings: pi's settings.json hashed at preflight, re-hashed here;
+#                   the session must leave it exactly as found (post-mortem
+#                   item 9; a change is a red, named phase)
+#   8. state      : AppArmor/sysctl snapshot (phase-4a input)
+#   9. pack       : evidence tarball; its path is printed — attach that file
 #
 # Deliberately NOT scripted (printed at the end as the human tail):
 #   - phase 4a/4b sudo + reboot (docs/design.md phase 4, runbook-rollback.md)
@@ -55,7 +61,7 @@ work="$HOME/pi-sydbox-gate-session-$(date +%Y%m%d-%H%M%S)"
 work_given=0
 skip_setup=0
 phase_4b=0
-usage() { sed -n '3,32p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '3,36p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --work)       work="${2:?--work needs a value}"; work_given=1; shift 2 ;;
@@ -140,6 +146,19 @@ tar --zstd -cf /dev/null /dev/null 2>/dev/null || { printf 'missing zstd\n' >&2;
 if [ "$missing" -ne 0 ]; then
   printf 'preflight: install the missing tools (sudo apt install build-essential zstd curl nodejs npm python3 git), then re-run\n' >&2
   exit 1
+fi
+# pi settings snapshot (2026-12-02 post-mortem, item 9): the session must
+# leave the operator's pi config exactly as found. `pi install` ADDS entries
+# to settings.json — that is how a second sandbox extension ended up active
+# in production. Hashed here, re-hashed before pack; written only when
+# absent so a --phase-4b rerun keeps the session's ORIGINAL baseline.
+pi_settings="$HOME/.pi/agent/settings.json"
+if [ ! -f "$work/pi-settings.sha256" ]; then
+  if [ -f "$pi_settings" ]; then
+    sha256sum "$pi_settings" >"$work/pi-settings.sha256"
+  else
+    printf 'absent\n' >"$work/pi-settings.sha256"
+  fi
 fi
 if [ "$phase_4b" -eq 1 ]; then
   : # post-reboot mode: setup already done
@@ -266,9 +285,30 @@ PY
   else
     record lock-verify 1 "installed lock or regenerated witness missing"
   fi
+  # Machine-pin smoke (2026-12-02 post-mortem, item 7): the real extension,
+  # the real machine lock, the real pi binary — the production path of one
+  # bash call, scripted. Both incidents of that day (stale aliased pin;
+  # second sandbox extension loaded alongside) would have been red HERE,
+  # before any interactive use. Work dir under /tmp: the sandboxed child
+  # only needs what include_profile linux already grants there; the
+  # harness's own HOME is hermetic, so production pi settings never load.
+  if [ -f "$pi_cli" ] && [ -f "$HOME/.local/opt/syd.lock" ] && [ -x "$engine_dir/syd" ]; then
+    smoke_work="$(mktemp -d /tmp/pi-sydbox-smoke.XXXXXX)"
+    log_phase machine-pin-smoke node tools/machine-pin-smoke/run-smoke.mjs \
+      --pi "$pi_cli" --ext "$repo_root/src/index.ts" --repo "$repo_root" \
+      --work "$smoke_work" \
+      --engine "$engine_dir/syd" --lock "$HOME/.local/opt/syd.lock"
+    smoke_rc=$?
+    mkdir -p "$work/machine-pin-smoke"
+    cp -a "$smoke_work/." "$work/machine-pin-smoke/" 2>/dev/null || true
+    rm -rf "$smoke_work"
+    record machine-pin-smoke "$smoke_rc"
+  else
+    record machine-pin-smoke 1 "needs pi cli.js, ~/.local/opt/syd.lock and $engine_dir/syd"
+  fi
 fi
 
-# --- 6. AppArmor/sysctl state (phase-4a input) --------------------------------
+# --- 8. AppArmor/sysctl state (phase-4a input) --------------------------------
 {
   printf 'apparmor_restrict_unprivileged_userns: %s\n' \
     "$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns 2>&1)"
@@ -282,7 +322,24 @@ fi
   "$engine_dir/syd" --version 2>&1 | head -n 2
 } >"$work/apparmor-engine-state.txt" 2>&1
 
-# --- 7. pack -------------------------------------------------------------------
+# --- 7. pi settings unchanged (2026-12-02 post-mortem, item 9) ---------------
+# Compared against the preflight baseline (the FIRST one when --phase-4b
+# reused the session dir, so drift across 4a+4b is caught too). A change is
+# red with both values named: it means something edited pi's settings during
+# the session — the exact mechanism of the 2026-12-02 coexistence incident.
+pi_settings_start="$(cut -d' ' -f1 "$work/pi-settings.sha256" 2>/dev/null || printf 'absent')"
+if [ -f "$pi_settings" ]; then
+  pi_settings_now="$(sha256sum "$pi_settings" | cut -d' ' -f1)"
+else
+  pi_settings_now="absent"
+fi
+if [ "$pi_settings_now" = "$pi_settings_start" ]; then
+  record pi-settings 0 "unchanged ($pi_settings_now)"
+else
+  record pi-settings 1 "$pi_settings_start -> $pi_settings_now"
+fi
+
+# --- 9. pack -------------------------------------------------------------------
 printf '\n== verdicts ==\n%s' "$verdicts" | tee "$work/verdicts.txt"
 tar czf "$work.tar.gz" -C "$work" . 2>/dev/null || tar czf "$work.tar.gz" "$work"
 if [ -n "$stage" ] && cp -- "$work.tar.gz" "$src_root/" 2>/dev/null; then

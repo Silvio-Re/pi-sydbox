@@ -2,6 +2,30 @@
 
 ## [Unreleased]
 
+- 2026-12-02 post-incident hardening (items 6, 7, 9 of the post-mortem).
+  On 2026-12-02 the production box broke twice during the M4 flip drill:
+  a stale aliased machine pin refused every bash call ("engine binary
+  hash mismatch"), and `pi install` — which ADDS settings entries instead
+  of replacing them — left pi-sydbox and landstrip loaded together, so
+  the engine nested inside landstrip's seccomp filter and died EBUSY.
+  - Single-active-sandbox guard (item 6): before any bash call the
+    extension reads pi's settings.json (PI_CODING_AGENT_DIR honored,
+    read-only) and refuses bash, with the competing entry and the file
+    named, when a known sandbox extension (landstrip today) is active
+    alongside this one. Absent, unreadable or malformed settings never
+    block: only a positive match does.
+  - machine-pin smoke (item 7): tools/machine-pin-smoke/ drives the real
+    pi binary with the real extension, the real machine lock and the
+    engine — the production path of one bash call, scripted. The
+    decisive assertion is on the model's continuation body (the echo
+    marker must reach it, no "pi-sydbox:" refusal may). gate-session
+    runs it as a new phase (main session only, hermetic HOME), so both
+    2026-12-02 failures would have been red before any interactive use.
+  - pi-settings check (item 9): gate-session hashes pi's settings.json
+    at preflight and re-hashes before pack; a change during the session
+    is a red, named phase (the --phase-4b rerun keeps the session's
+    original baseline).
+
 - Machine gate session executed and evidenced
   (docs/evidence/gate-session-20261130/, run 2026-11-30/12-02 on the
   maintainer's 6.8 box at b0e6faa): corpus 15/15 and gate PASS on both

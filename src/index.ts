@@ -87,6 +87,63 @@ export function lockFile(env: NodeJS.ProcessEnv = process.env): string {
   return env.PI_SYDBOX_LOCK ?? join(homedir(), ".local", "opt", "syd.lock");
 }
 
+/**
+ * pi's agent config directory, resolved the way pi itself resolves it
+ * (dist/config.js getAgentDir): PI_CODING_AGENT_DIR wins, else ~/.pi/agent.
+ * Read-only mirror: the extension must never write pi's settings.
+ */
+export function piAgentDir(env: NodeJS.ProcessEnv = process.env): string {
+  const envDir = env.PI_CODING_AGENT_DIR;
+  if (typeof envDir === "string" && envDir !== "") return envDir;
+  return join(homedir(), ".pi", "agent");
+}
+
+/**
+ * Sandbox extensions that must not be active alongside pi-sydbox. `pi install`
+ * ADDS entries to settings.json (extensions[] for local paths, packages[] for
+ * npm/git sources); it does not replace them, so two sandbox extensions can be
+ * loaded at once. When that happened (2026-12-02) pi-sydbox's engine ran
+ * inside landstrip's seccomp filter and died "error loading seccomp filter:
+ * Device or resource busy" — nesting engines is a documented non-starter
+ * (syd.lock notes). The list is a maintained constant: today the only known
+ * competitor is landstrip, the documented predecessor.
+ */
+const COMPETING_SANDBOX_PATTERN = /landstrip/i;
+/** Entries that are this extension itself must never count as competitors. */
+const SELF_PATTERN = /sydbox/i;
+
+/**
+ * Sandbox-extension entries active alongside this one, from pi's settings.
+ * Returns [] when the settings file is absent or unreadable: a missing or
+ * malformed file is not evidence of a competitor, and a false positive here
+ * blocks production bash calls. Only a positive landstrip match blocks.
+ */
+export function competingSandboxEntries(env: NodeJS.ProcessEnv = process.env): string[] {
+  let settings: unknown;
+  try {
+    settings = JSON.parse(readFileSync(join(piAgentDir(env), "settings.json"), "utf8"));
+  } catch {
+    return [];
+  }
+  const out: string[] = [];
+  const consider = (entry: unknown): void => {
+    if (typeof entry === "string") {
+      if (COMPETING_SANDBOX_PATTERN.test(entry) && !SELF_PATTERN.test(entry)) out.push(entry);
+    } else if (typeof entry === "object" && entry !== null) {
+      // pi's package sources: { source, extensions?, ... } filters.
+      const record = entry as Record<string, unknown>;
+      consider(record.source);
+      if (Array.isArray(record.extensions)) record.extensions.forEach(consider);
+    }
+  };
+  if (typeof settings === "object" && settings !== null) {
+    const record = settings as Record<string, unknown>;
+    if (Array.isArray(record.extensions)) record.extensions.forEach(consider);
+    if (Array.isArray(record.packages)) record.packages.forEach(consider);
+  }
+  return out;
+}
+
 /** The machine named a lock but its engine is unusable: never fall back to the scan. */
 export class LockedEngineError extends Error {
   readonly lockPath: string;
@@ -552,6 +609,20 @@ export default function activate(pi: PiApi): void {
     const input = (event as { input?: { command?: unknown } }).input;
     if (tool !== "bash" || typeof input?.command !== "string") return undefined;
 
+    // Coexistence guard (2026-12-02 incident): `pi install` ADDS settings
+    // entries, it does not replace them, so a second sandbox extension can be
+    // active alongside this one. Refuse bash instead of nesting engines.
+    const competitors = competingSandboxEntries();
+    if (competitors.length > 0) {
+      return {
+        block: true,
+        reason:
+          `pi-sydbox: another sandbox extension is also active (${competitors.join(", ")}) — ` +
+          `two sandboxes nest and the engine cannot load its seccomp filter (EBUSY, 2026-12-02). ` +
+          `Remove one from ${join(piAgentDir(), "settings.json")} and restart pi.`,
+      };
+    }
+
     let engine: string | null;
     try {
       engine = resolveEngine();
@@ -776,6 +847,18 @@ export default function activate(pi: PiApi): void {
   pi.on?.("user_bash", async (event, ctx) => {
     const command = (event as { command?: unknown }).command;
     if (typeof command !== "string") return undefined;
+
+    // Same coexistence guard as the bash tool path (2026-12-02).
+    const competitors = competingSandboxEntries();
+    if (competitors.length > 0) {
+      return {
+        result: shellRefusal(
+          `another sandbox extension is also active (${competitors.join(", ")}) — ` +
+          `two sandboxes nest and the engine cannot load its seccomp filter (EBUSY, 2026-12-02). ` +
+          `Remove one from ${join(piAgentDir(), "settings.json")} and restart pi.`,
+        ),
+      };
+    }
 
     let engine: string | null;
     try {
