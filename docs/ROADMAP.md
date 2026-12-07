@@ -321,6 +321,36 @@ Freeze the support matrix, write release notes, tag v1.0.0, update this
 file's Ledger to shipped. Optional and maintainer's call: announce to the
 syd and pi communities.
 
+### P7 - parity hardening (vm; from the 2026-12-07 deep review)
+
+The teardown-kill gap declared high-severity on 2026-12-07 triggered a deep
+review of functional coverage against pi-landstrip, with the requirement
+that pi-sydbox be at least on par. The full matrix, findings and evidence
+land as docs/coverage-parity-landstrip.md; this order tracks the code and
+decision work.
+
+- F1 (critical): gate pi's in-process file tools in the tool_call handler -
+  read/grep/ls/find against allowRead/denyRead with the existing dialog,
+  write/edit against denyWrite/denyWriteAlways hard blocks and allowWrite
+  prompts. Until it lands, every filesystem policy dimension is bypassable
+  by the model's own tools without touching the engine.
+- F2 (high): teardown kill of a bash call's surviving children. Layer 1 =
+  wrap-shell process-group sweep at exit (setsid/nohup is the documented
+  deliberate-background escape). Layer 2, double-forked orphans (landstrip
+  subreaper parity), is a design decision pending the syd verification.
+- F3 (high): domain-based network policy. Maintainer decision required
+  before the soak: accept and document, replicate landstrip's
+  in-extension proxy, or a resolve-and-grant helper.
+- F5 (medium): enabled:false compiles a deny-all lockdown, not landstrip's
+  unsandboxed disable, and no document says so. Maintainer decision:
+  document and warn at activation (recommended) or refuse activation.
+- F4 (post-hoc resolution) and F6 (sibling grants.json): deliberate
+  differences, recorded in the review doc.
+
+Gate P7 (minimum for the soak): F1 and F2 layer 1 landed with the full
+check set green, and the F3 decision recorded. F2 layer 2, the F4
+verification and the F5 docs close before P5.
+
 ## Sequencing
 
 - Done: P0, M1, P1, P2. P3: Stage A done and merged; its gate folds into
@@ -334,8 +364,8 @@ syd and pi communities.
 - M4-M7 machine sessions after the M6-folded P3 gate lands. M2 and M3
   tasks ride M6 and M5 respectively. M7 last: it destroys the golden source
   M1 preserved.
-- Critical path: P6 -> M6 canonical session (carries the P3 gate) -> M5 soak
-  -> P5.
+- Critical path: P6 -> M6 canonical session (carries the P3 gate) -> P7
+  (F1 + F2 layer 1 minimum) -> M5 soak -> P5.
 
 ## Ledger
 
@@ -355,10 +385,11 @@ reorder rows.
 | M3 pi-web auto-deny confirm | machine | P0.1 | folded (into M5) | tasks listed in its order text |
 | P6 distro engine path | vm | P3 (Stage A) | done (PR #6 squash-merged as 509f7ac; supervisor verification in the merge commit) | `syd.lock` (`distroBuild`), `tools/setup/install-distro.sh`, `tools/setup/setup.sh` (`--build-from-source`), `src/setup.ts` + `test/setup.test.ts` |
 | M4 flip drills | machine | P3 | first drill done 2026-12-02 (flip to `npm:pi-landstrip@0.20.29` and back to the local checkout, both installs green, a pi session with a bash command verified on each side); second drill rides the soak, scripted as `tools/flip-drill/run-drill.sh` (postmortem item 8); standing rule: drills end on landstrip (docs/postmortem-2026-12-02.md) | |
-| M5 soak | machine | M4, P0.1 | todo | |
+| M5 soak | machine | M4, P0.1, P7 | todo | |
 | M6 AppArmor + reboot + rollback | machine | M4 | done (docs/evidence/gate-session-20261130/): maintainer-engine backup, reboot drill, phase-4b green at the stock sysctl, then the documented rollback to the production setting executed and verified while landstrip remains in production (maintainer decision 2026-12-01); the `landstrip-userns` conffile removal and the sysctl cleanup move to M7 with the decommission | |
 | M7 decommission landstrip | machine | M5, M6 | todo | |
 | P5 release v1.0.0 | vm | all above | todo | |
+| P7 parity hardening | vm | P3 | doing (review landed: docs/coverage-parity-landstrip.md; F1/F2 implementation next) | docs/coverage-parity-landstrip.md |
 
 ## Non-goals for v1.0
 

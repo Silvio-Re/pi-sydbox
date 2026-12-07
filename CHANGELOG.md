@@ -2,6 +2,26 @@
 
 ## [Unreleased]
 
+- Deep review of functional coverage vs pi-landstrip (2026-12-07,
+  ordered after the teardown-kill gap was declared high-severity): the
+  matrix, findings and remediation plan land as
+  docs/coverage-parity-landstrip.md and ROADMAP order P7. Headline
+  findings: F1 (critical) pi's in-process file tools
+  (read/grep/ls/find/write/edit) are ungated, so every filesystem policy
+  dimension is bypassable by the model's own tools without touching the
+  engine; F2 (high) no teardown kill of a bash call's surviving children
+  (pi kills on timeout/abort/shutdown only; landstrip's engine SIGKILLs
+  the tree at each exec's end); F3 (high) network policy is host:port
+  only, no domain allowlist or proxy, so CDN-backed domains prompt per
+  IP; F5 (medium) enabled:false compiles a deny-all lockdown rather than
+  landstrip's unsandboxed disable, and no document says so. F1 and F2
+  layer 1 (wrap-shell group sweep) gate the M5 soak; F3 and F5 need
+  maintainer decisions; F4 (post-hoc denial resolution) and F6 (sibling
+  grants.json) are recorded deliberate. This change is docs-only; the
+  check set could not run this session (sandbox egress down: no
+  codeload, npm registry or gitlab, no node_modules), and docs-only
+  changes cannot affect tsc, the test set or shellcheck.
+
 - Terminology purge (maintainer decision, 2026-12-02): the machine is
   now always called the production server, never "the box". The
   casual name is not neutral: it frames a production host as an
